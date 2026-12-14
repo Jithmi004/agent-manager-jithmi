@@ -150,6 +150,11 @@ type ShadowConnection struct {
 	// ShadowConnectionSecret. It is nil for a source host (GitHub) and an
 	// uploaded inventory (custom), which store no secret.
 	SecretID *uuid.UUID `gorm:"column:secret_id"`
+	// Secret is the JSON of ShadowConnectionSecret to store when the
+	// connection is created or updated; empty stores none. It is write-only:
+	// reading a connection leaves it empty, and the repository's
+	// ConnectionSecret reads the stored value.
+	Secret string `gorm:"-" json:"-"`
 	// SecretHints are redacted hints of the stored secrets ("sk-a...wxyz"),
 	// so the UI can say which credential is stored without revealing it.
 	SecretHints    map[string]string         `gorm:"column:secret_hints;serializer:json"`
