@@ -126,6 +126,17 @@ const (
 	EventsManage Permission = "events:manage"
 )
 
+// Shadow agent discovery permissions: the platform connections (which hold
+// admin credentials), their scans and inventory uploads, and the agents they
+// found and their onboarding. Granted to Admin only, because the findings show
+// how the organization uses each platform and who owns its agents.
+const (
+	ShadowAgentCreate Permission = "shadow_agent:create"
+	ShadowAgentRead   Permission = "shadow_agent:read"
+	ShadowAgentUpdate Permission = "shadow_agent:update"
+	ShadowAgentDelete Permission = "shadow_agent:delete"
+)
+
 // Role management permissions
 const (
 	RoleCreate Permission = "role:create"

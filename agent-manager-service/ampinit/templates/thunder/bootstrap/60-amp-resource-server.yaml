@@ -121,6 +121,15 @@ resources:
     actions:
       - { name: Read, handle: read, description: "View event destinations, organization subscriptions and the delivery log" }
       - { name: Manage, handle: manage, description: "Add, change, test and delete event destinations and organization subscriptions" }
+  - name: Shadow Agent
+    handle: shadow_agent
+    parent: amp
+    description: Shadow agent discovery - platform connections, their scans and the agents they found
+    actions:
+      - { name: Create, handle: create, description: "Add a platform connection, run a scan and upload an agent inventory" }
+      - { name: Read, handle: read, description: "View platform connections, scans and the agents they found" }
+      - { name: Update, handle: update, description: "Edit and test a platform connection, cancel a scan and onboard a found agent" }
+      - { name: Delete, handle: delete, description: "Delete platform connections, scans and found agents" }
   - name: Role
     handle: role
     parent: amp
