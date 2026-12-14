@@ -19,6 +19,8 @@ var _ MappedNullable = &ShadowOnboardingRequest{}
 
 // ShadowOnboardingRequest struct for ShadowOnboardingRequest
 type ShadowOnboardingRequest struct {
+	// The project the external agent is registered in.
+	ProjectName string `json:"projectName"`
 	// The registered external agent's name.
 	AgentName string `json:"agentName"`
 }
@@ -27,8 +29,9 @@ type ShadowOnboardingRequest struct {
 // This constructor will assign default values to properties that have it defined,
 // and makes sure properties required by API are set, but the set of arguments
 // will change when the set of required properties is changed
-func NewShadowOnboardingRequest(agentName string) *ShadowOnboardingRequest {
+func NewShadowOnboardingRequest(projectName string, agentName string) *ShadowOnboardingRequest {
 	this := ShadowOnboardingRequest{}
+	this.ProjectName = projectName
 	this.AgentName = agentName
 	return &this
 }
@@ -39,6 +42,30 @@ func NewShadowOnboardingRequest(agentName string) *ShadowOnboardingRequest {
 func NewShadowOnboardingRequestWithDefaults() *ShadowOnboardingRequest {
 	this := ShadowOnboardingRequest{}
 	return &this
+}
+
+// GetProjectName returns the ProjectName field value
+func (o *ShadowOnboardingRequest) GetProjectName() string {
+	if o == nil {
+		var ret string
+		return ret
+	}
+
+	return o.ProjectName
+}
+
+// GetProjectNameOk returns a tuple with the ProjectName field value
+// and a boolean to check if the value has been set.
+func (o *ShadowOnboardingRequest) GetProjectNameOk() (*string, bool) {
+	if o == nil {
+		return nil, false
+	}
+	return &o.ProjectName, true
+}
+
+// SetProjectName sets field value
+func (o *ShadowOnboardingRequest) SetProjectName(v string) {
+	o.ProjectName = v
 }
 
 // GetAgentName returns the AgentName field value
@@ -75,6 +102,7 @@ func (o ShadowOnboardingRequest) MarshalJSON() ([]byte, error) {
 
 func (o ShadowOnboardingRequest) ToMap() (map[string]interface{}, error) {
 	toSerialize := map[string]interface{}{}
+	toSerialize["projectName"] = o.ProjectName
 	toSerialize["agentName"] = o.AgentName
 	return toSerialize, nil
 }

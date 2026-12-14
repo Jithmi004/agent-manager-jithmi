@@ -2236,8 +2236,8 @@ func (r ApiOnboardShadowFindingRequest) Execute() (*ShadowFindingDetail, *http.R
 OnboardShadowFinding Onboard an unmanaged agent as an external agent
 
 Links the agent, on every connection that found it, to the
-externally-hosted agent registered for it, named by agentName.
-Register the agent first; the agent must exist.
+externally-hosted agent registered for it in a project of the
+organization. Register the agent first; the agent must exist.
 
 	@param ctx context.Context - for authentication, logging, cancellation, deadlines, tracing, etc. Passed from http.Request or context.Background().
 	@param findingId Agent (finding) ID

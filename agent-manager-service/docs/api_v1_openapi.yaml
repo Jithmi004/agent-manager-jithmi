@@ -11457,8 +11457,8 @@ paths:
       summary: Onboard an unmanaged agent as an external agent
       description: |
         Links the agent, on every connection that found it, to the
-        externally-hosted agent registered for it, named by agentName.
-        Register the agent first; the agent must exist.
+        externally-hosted agent registered for it in a project of the
+        organization. Register the agent first; the agent must exist.
       operationId: onboardShadowFinding
       requestBody:
         required: true
@@ -11480,7 +11480,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         "404":
-          description: The agent or registered agent was not found
+          description: The agent, project or registered agent was not found
           content:
             application/json:
               schema:
@@ -17720,8 +17720,13 @@ components:
             type: string
     ShadowOnboardingRequest:
       type: object
-      required: [agentName]
+      required: [projectName, agentName]
       properties:
+        projectName:
+          type: string
+          minLength: 1
+          maxLength: 255
+          description: The project the external agent is registered in.
         agentName:
           type: string
           minLength: 1
