@@ -147,6 +147,12 @@ Settings marked **Advanced** are tuning knobs (timeouts, pool sizes, reconcile a
 | `EVENTS_DELIVERY_MAX_ATTEMPTS` | `events.delivery_max_attempts` | `6` | Delivery attempts per event. |
 | `EVENTS_DELIVERY_RETENTION_DAYS` | `events.delivery_retention_days` | `14` | How long delivery records are kept. |
 
+## Shadow agent discovery
+
+| Setting | amp.yaml | Default | Description |
+|---|---|---|---|
+| `SHADOW_AGENTS_ALLOW_PRIVATE_ENDPOINTS` | `shadow.agents_allow_private_endpoints` | `false` | Allow platform connections to reach private networks and plain-http endpoints, for a platform behind a private gateway or local development. |
+
 ## Audit
 
 | Setting | amp.yaml | Default | Description |

@@ -340,6 +340,7 @@ The operations below emit a record describing what actually changed, not just th
 | Users | `user:invite` / `:create` / `:delete` | Fail-closed |
 | Agent lifecycle | `agent:delete`, `project:delete` | Fail-closed |
 | Event destinations | `event-destination:create` / `:update` / `:delete` / `:rotate-secret` | Fail-closed |
+| Shadow agent discovery | `shadow-connection:create` / `:update` / `:delete` (each holds or removes a platform credential) | Fail-closed |
 | Developer portal webhook secrets | `ai_hub:webhook_secret:create` / `:rotate` / `:delete`, `ai_hub:webhook_secret:version_delete` | Fail-closed |
 | AI Hubs (API portals) | `ai_hub:api_portal:create` / `:update` / `:delete` (each holds or removes a Portal Access Key) | Fail-closed |
 | Event subscriptions | `event-subscription:create` / `:update` / `:delete` (organization, project and agent scope) | Fail-closed |
@@ -404,6 +405,18 @@ Core actions (`audit/actions.go`, `audit/actions_domain.go`, plus the shared key
 | `role:grant-permission` | identity | 4 critical | `permissionCount`, `permissions`, `resourceServerId`, `roleName` |
 | `role:revoke-permission` | identity | 4 critical | `permissionCount`, `permissions`, `resourceServerId`, `roleName` |
 | `role:unassign` | identity | 4 critical | `assigneeCount`, `assigneeTypes`, `assignees`, `roleName` |
+| `shadow-connection:create` | credential | 4 critical | `endpoint`, `endpointsChanged`, `provider`, `secretChanged` |
+| `shadow-connection:delete` | credential | 4 critical | `endpoint`, `endpointsChanged`, `provider`, `secretChanged` |
+| `shadow-connection:test` | config | 2 notice | — |
+| `shadow-connection:update` | credential | 4 critical | `endpoint`, `endpointsChanged`, `provider`, `secretChanged` |
+| `shadow-finding:clear` | config | 2 notice | — |
+| `shadow-finding:delete` | config | 2 notice | — |
+| `shadow-finding:onboard` | config | 2 notice | — |
+| `shadow-inventory:upload` | config | 2 notice | `agents`, `agentsRead`, `format`, `ignoredColumns`, `leftOut`, `provider`, `scanId` |
+| `shadow-scan:cancel` | config | 2 notice | — |
+| `shadow-scan:clear` | config | 2 notice | — |
+| `shadow-scan:create` | config | 2 notice | — |
+| `shadow-scan:delete` | config | 2 notice | — |
 | `system:agent-identity-exhausted` | credential | 3 warning | `agentName`, `environment`, `reason` |
 | `system:agent-identity-provisioned` | credential | 2 notice | `agentName`, `clientId`, `environment` |
 | `system:audit-dropped` | system | 4 critical | `droppedTotal`, `sink` |

@@ -345,6 +345,7 @@ func loadSettings(strict bool) {
 		DeliveryMaxAttempts:      int(r.readOptionalInt64("EVENTS_DELIVERY_MAX_ATTEMPTS", 6)),
 		DeliveryRetentionDays:    int(r.readOptionalInt64("EVENTS_DELIVERY_RETENTION_DAYS", 14)),
 	}
+	config.ShadowAgentsAllowPrivateEndpoints = r.readOptionalBool("SHADOW_AGENTS_ALLOW_PRIVATE_ENDPOINTS", false)
 	if config.Events.Mode == "" {
 		config.Events.Mode = EventsModeOff
 		if config.Events.NATSURL != "" {

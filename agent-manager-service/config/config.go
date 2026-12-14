@@ -135,6 +135,13 @@ type Config struct {
 	// Events configures the platform event bus and the delivery of events to
 	// event destinations.
 	Events EventsConfig
+	// ShadowAgentsAllowPrivateEndpoints lets Shadow Agent Discovery's platform
+	// connections reach private, loopback or link-local addresses, and use
+	// plain http (SHADOW_AGENTS_ALLOW_PRIVATE_ENDPOINTS). Off by default so an
+	// org admin cannot point a connection at this service's own network; turn
+	// it on only where a platform is reached through a private gateway or
+	// proxy, or for local development.
+	ShadowAgentsAllowPrivateEndpoints bool
 }
 
 // Event bus modes.
