@@ -104,6 +104,8 @@ type APIClient struct {
 
 	SetupAPI *SetupAPIService
 
+	ShadowAgentDiscoveryAPI *ShadowAgentDiscoveryAPIService
+
 	TelemetryAPI *TelemetryAPIService
 }
 
@@ -151,6 +153,7 @@ func NewAPIClient(cfg *Configuration) *APIClient {
 	c.MCPProxyScopesAPI = (*MCPProxyScopesAPIService)(&c.common)
 	c.MCPServersAPI = (*MCPServersAPIService)(&c.common)
 	c.SetupAPI = (*SetupAPIService)(&c.common)
+	c.ShadowAgentDiscoveryAPI = (*ShadowAgentDiscoveryAPIService)(&c.common)
 	c.TelemetryAPI = (*TelemetryAPIService)(&c.common)
 
 	return c
