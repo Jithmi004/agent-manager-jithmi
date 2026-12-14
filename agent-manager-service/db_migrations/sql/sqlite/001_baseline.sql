@@ -195,6 +195,141 @@ CREATE INDEX idx_secret_jobs_available_at_id ON secret_jobs (available_at, id);
 CREATE INDEX idx_secret_jobs_secret_id ON secret_jobs (secret_id);
 CREATE INDEX idx_secret_jobs_provider_external_ref ON secret_jobs (provider, external_ref);
 
+CREATE TABLE shadow_connections (
+    id TEXT NOT NULL,
+    org_id TEXT NOT NULL,
+    name TEXT NOT NULL,
+    name_key TEXT NOT NULL,
+    provider TEXT NOT NULL,
+    config TEXT NOT NULL,
+    secret_id TEXT,
+    secret_hints TEXT NOT NULL,
+    last_tested_at TIMESTAMP,
+    last_test_result TEXT,
+    last_upload_at TIMESTAMP,
+    created_by TEXT,
+    created_at TIMESTAMP NOT NULL,
+    updated_at TIMESTAMP NOT NULL,
+    CONSTRAINT pk_shadow_connections PRIMARY KEY (id),
+    CONSTRAINT uq_shadow_connections_org_id_name_key UNIQUE (org_id, name_key),
+    CONSTRAINT uq_shadow_connections_org_id_id UNIQUE (org_id, id),
+    CONSTRAINT fk_shadow_connections_org_id_secret_id FOREIGN KEY (org_id, secret_id) REFERENCES secrets (org_id, id),
+    CONSTRAINT ck_shadow_connections_1 CHECK (json_valid(config)),
+    CONSTRAINT ck_shadow_connections_2 CHECK (json_valid(secret_hints)),
+    CONSTRAINT ck_shadow_connections_3 CHECK (last_test_result IS NULL OR json_valid(last_test_result))
+);
+CREATE INDEX idx_shadow_connections_secret_id ON shadow_connections (secret_id);
+
+CREATE TABLE shadow_scans (
+    id TEXT NOT NULL,
+    org_id TEXT NOT NULL,
+    status TEXT NOT NULL,
+    inventory_upload INTEGER NOT NULL,
+    options TEXT NOT NULL,
+    results TEXT NOT NULL,
+    findings_count INTEGER NOT NULL,
+    end_reason TEXT,
+    requested_by TEXT,
+    attempts INTEGER NOT NULL,
+    claimed_by TEXT,
+    claimed_until TIMESTAMP,
+    started_at TIMESTAMP,
+    finished_at TIMESTAMP,
+    scan_token_sha256 BLOB,
+    publish_body_sha256 BLOB,
+    created_at TIMESTAMP NOT NULL,
+    updated_at TIMESTAMP NOT NULL,
+    CONSTRAINT pk_shadow_scans PRIMARY KEY (id),
+    CONSTRAINT uq_shadow_scans_org_id_id UNIQUE (org_id, id),
+    CONSTRAINT ck_shadow_scans_1 CHECK (inventory_upload IN (0, 1)),
+    CONSTRAINT ck_shadow_scans_2 CHECK (json_valid(options)),
+    CONSTRAINT ck_shadow_scans_3 CHECK (json_valid(results)),
+    CONSTRAINT ck_shadow_scans_4 CHECK (status IN ('pending', 'queued', 'running', 'succeeded', 'partial', 'failed')),
+    CONSTRAINT ck_shadow_scans_5 CHECK (end_reason IN ('expired', 'cancelled', 'superseded'))
+);
+CREATE INDEX idx_shadow_scans_org_id_created_at ON shadow_scans (org_id, created_at);
+CREATE INDEX idx_shadow_scans_status_claimed_until ON shadow_scans (status, claimed_until);
+CREATE INDEX idx_shadow_scans_status_created_at ON shadow_scans (status, created_at);
+
+CREATE TABLE shadow_scan_connections (
+    org_id TEXT NOT NULL,
+    scan_id TEXT NOT NULL,
+    connection_id TEXT NOT NULL,
+    CONSTRAINT pk_shadow_scan_connections PRIMARY KEY (scan_id, connection_id),
+    CONSTRAINT fk_shadow_scan_connections_org_id_scan_id FOREIGN KEY (org_id, scan_id) REFERENCES shadow_scans (org_id, id) ON DELETE CASCADE
+);
+CREATE INDEX idx_shadow_scan_connections_org_id_connection_id ON shadow_scan_connections (org_id, connection_id);
+
+CREATE TABLE shadow_active_scans (
+    org_id TEXT NOT NULL,
+    scan_id TEXT NOT NULL,
+    CONSTRAINT pk_shadow_active_scans PRIMARY KEY (org_id),
+    CONSTRAINT fk_shadow_active_scans_org_id_scan_id FOREIGN KEY (org_id, scan_id) REFERENCES shadow_scans (org_id, id) ON DELETE CASCADE
+);
+
+CREATE TABLE shadow_findings (
+    id TEXT NOT NULL,
+    org_id TEXT NOT NULL,
+    connection_id TEXT NOT NULL,
+    provider TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    external_id TEXT NOT NULL,
+    display_name TEXT NOT NULL,
+    scope TEXT,
+    state TEXT,
+    owner_hint TEXT NOT NULL,
+    attributes TEXT NOT NULL,
+    related TEXT NOT NULL,
+    provider_created_at TIMESTAMP,
+    first_seen_at TIMESTAMP NOT NULL,
+    last_seen_at TIMESTAMP NOT NULL,
+    last_scan_id TEXT,
+    present INTEGER NOT NULL,
+    linked_agent_id TEXT,
+    onboarded_at TIMESTAMP,
+    onboarded_by TEXT,
+    hidden_at TIMESTAMP,
+    hidden_by TEXT,
+    created_at TIMESTAMP NOT NULL,
+    updated_at TIMESTAMP NOT NULL,
+    CONSTRAINT pk_shadow_findings PRIMARY KEY (id),
+    CONSTRAINT uq_shadow_findings_org_id_connection_id_kind_external_id UNIQUE (org_id, connection_id, kind, external_id),
+    CONSTRAINT uq_shadow_findings_org_id_id UNIQUE (org_id, id),
+    CONSTRAINT fk_shadow_findings_org_id_connection_id FOREIGN KEY (org_id, connection_id) REFERENCES shadow_connections (org_id, id) ON DELETE CASCADE,
+    CONSTRAINT fk_shadow_findings_org_id_linked_agent_id FOREIGN KEY (org_id, linked_agent_id) REFERENCES agents (org_id, id),
+    CONSTRAINT ck_shadow_findings_1 CHECK (json_valid(owner_hint)),
+    CONSTRAINT ck_shadow_findings_2 CHECK (json_valid(attributes)),
+    CONSTRAINT ck_shadow_findings_3 CHECK (json_valid(related)),
+    CONSTRAINT ck_shadow_findings_4 CHECK (present IN (0, 1))
+);
+CREATE INDEX idx_shadow_findings_org_id_provider_kind_external_id ON shadow_findings (org_id, provider, kind, external_id);
+CREATE INDEX idx_shadow_findings_linked_agent_id ON shadow_findings (linked_agent_id);
+
+CREATE TABLE shadow_finding_signals (
+    id TEXT NOT NULL,
+    org_id TEXT NOT NULL,
+    finding_id TEXT NOT NULL,
+    code TEXT NOT NULL,
+    source TEXT NOT NULL,
+    observed TEXT NOT NULL,
+    scan_id TEXT,
+    detected_at TIMESTAMP NOT NULL,
+    CONSTRAINT pk_shadow_finding_signals PRIMARY KEY (id),
+    CONSTRAINT uq_shadow_finding_signals_finding_id_code_source UNIQUE (finding_id, code, source),
+    CONSTRAINT fk_shadow_finding_signals_org_id_finding_id FOREIGN KEY (org_id, finding_id) REFERENCES shadow_findings (org_id, id) ON DELETE CASCADE,
+    CONSTRAINT ck_shadow_finding_signals_1 CHECK (json_valid(observed))
+);
+
+CREATE TABLE shadow_scan_findings (
+    org_id TEXT NOT NULL,
+    scan_id TEXT NOT NULL,
+    finding_id TEXT NOT NULL,
+    CONSTRAINT pk_shadow_scan_findings PRIMARY KEY (scan_id, finding_id),
+    CONSTRAINT fk_shadow_scan_findings_org_id_finding_id FOREIGN KEY (org_id, finding_id) REFERENCES shadow_findings (org_id, id) ON DELETE CASCADE,
+    CONSTRAINT fk_shadow_scan_findings_org_id_scan_id FOREIGN KEY (org_id, scan_id) REFERENCES shadow_scans (org_id, id)
+);
+CREATE INDEX idx_shadow_scan_findings_finding_id ON shadow_scan_findings (finding_id);
+
 CREATE TABLE event_destinations (
     id TEXT NOT NULL,
     org_id TEXT NOT NULL,

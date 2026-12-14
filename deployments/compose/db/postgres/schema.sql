@@ -184,6 +184,123 @@ CREATE TABLE secret_jobs (
 CREATE INDEX idx_secret_jobs_available_at_id ON secret_jobs (available_at, id);
 CREATE INDEX idx_secret_jobs_secret_id ON secret_jobs (secret_id);
 CREATE INDEX idx_secret_jobs_provider_external_ref ON secret_jobs (provider, external_ref);
+CREATE TABLE shadow_connections (
+    id UUID NOT NULL,
+    org_id UUID NOT NULL,
+    name VARCHAR(100) NOT NULL,
+    name_key VARCHAR(100) NOT NULL,
+    provider VARCHAR(32) NOT NULL,
+    config JSONB NOT NULL,
+    secret_id UUID,
+    secret_hints JSONB NOT NULL,
+    last_tested_at TIMESTAMPTZ,
+    last_test_result JSONB,
+    last_upload_at TIMESTAMPTZ,
+    created_by VARCHAR(255),
+    created_at TIMESTAMPTZ NOT NULL,
+    updated_at TIMESTAMPTZ NOT NULL,
+    CONSTRAINT pk_shadow_connections PRIMARY KEY (id),
+    CONSTRAINT uq_shadow_connections_org_id_name_key UNIQUE (org_id, name_key),
+    CONSTRAINT uq_shadow_connections_org_id_id UNIQUE (org_id, id),
+    CONSTRAINT fk_shadow_connections_org_id_secret_id FOREIGN KEY (org_id, secret_id) REFERENCES secrets (org_id, id)
+);
+CREATE INDEX idx_shadow_connections_secret_id ON shadow_connections (secret_id);
+CREATE TABLE shadow_scans (
+    id UUID NOT NULL,
+    org_id UUID NOT NULL,
+    status VARCHAR(16) NOT NULL,
+    inventory_upload BOOLEAN NOT NULL,
+    options JSONB NOT NULL,
+    results JSONB NOT NULL,
+    findings_count INTEGER NOT NULL,
+    end_reason VARCHAR(16),
+    requested_by VARCHAR(255),
+    attempts INTEGER NOT NULL,
+    claimed_by VARCHAR(255),
+    claimed_until TIMESTAMPTZ,
+    started_at TIMESTAMPTZ,
+    finished_at TIMESTAMPTZ,
+    scan_token_sha256 BYTEA,
+    publish_body_sha256 BYTEA,
+    created_at TIMESTAMPTZ NOT NULL,
+    updated_at TIMESTAMPTZ NOT NULL,
+    CONSTRAINT pk_shadow_scans PRIMARY KEY (id),
+    CONSTRAINT uq_shadow_scans_org_id_id UNIQUE (org_id, id),
+    CONSTRAINT ck_shadow_scans_1 CHECK (status IN ('pending', 'queued', 'running', 'succeeded', 'partial', 'failed')),
+    CONSTRAINT ck_shadow_scans_2 CHECK (end_reason IN ('expired', 'cancelled', 'superseded'))
+);
+CREATE INDEX idx_shadow_scans_org_id_created_at ON shadow_scans (org_id, created_at);
+CREATE INDEX idx_shadow_scans_status_claimed_until ON shadow_scans (status, claimed_until);
+CREATE INDEX idx_shadow_scans_status_created_at ON shadow_scans (status, created_at);
+CREATE TABLE shadow_scan_connections (
+    org_id UUID NOT NULL,
+    scan_id UUID NOT NULL,
+    connection_id UUID NOT NULL,
+    CONSTRAINT pk_shadow_scan_connections PRIMARY KEY (scan_id, connection_id),
+    CONSTRAINT fk_shadow_scan_connections_org_id_scan_id FOREIGN KEY (org_id, scan_id) REFERENCES shadow_scans (org_id, id) ON DELETE CASCADE
+);
+CREATE INDEX idx_shadow_scan_connections_org_id_connection_id ON shadow_scan_connections (org_id, connection_id);
+CREATE TABLE shadow_active_scans (
+    org_id UUID NOT NULL,
+    scan_id UUID NOT NULL,
+    CONSTRAINT pk_shadow_active_scans PRIMARY KEY (org_id),
+    CONSTRAINT fk_shadow_active_scans_org_id_scan_id FOREIGN KEY (org_id, scan_id) REFERENCES shadow_scans (org_id, id) ON DELETE CASCADE
+);
+CREATE TABLE shadow_findings (
+    id UUID NOT NULL,
+    org_id UUID NOT NULL,
+    connection_id UUID NOT NULL,
+    provider VARCHAR(32) NOT NULL,
+    kind VARCHAR(32) NOT NULL,
+    external_id VARCHAR(1024) NOT NULL,
+    display_name VARCHAR(255) NOT NULL,
+    scope VARCHAR(256),
+    state VARCHAR(64),
+    owner_hint JSONB NOT NULL,
+    attributes JSONB NOT NULL,
+    related JSONB NOT NULL,
+    provider_created_at TIMESTAMPTZ,
+    first_seen_at TIMESTAMPTZ NOT NULL,
+    last_seen_at TIMESTAMPTZ NOT NULL,
+    last_scan_id UUID,
+    present BOOLEAN NOT NULL,
+    linked_agent_id UUID,
+    onboarded_at TIMESTAMPTZ,
+    onboarded_by VARCHAR(255),
+    hidden_at TIMESTAMPTZ,
+    hidden_by VARCHAR(255),
+    created_at TIMESTAMPTZ NOT NULL,
+    updated_at TIMESTAMPTZ NOT NULL,
+    CONSTRAINT pk_shadow_findings PRIMARY KEY (id),
+    CONSTRAINT uq_shadow_findings_org_id_connection_id_kind_external_id UNIQUE (org_id, connection_id, kind, external_id),
+    CONSTRAINT uq_shadow_findings_org_id_id UNIQUE (org_id, id),
+    CONSTRAINT fk_shadow_findings_org_id_connection_id FOREIGN KEY (org_id, connection_id) REFERENCES shadow_connections (org_id, id) ON DELETE CASCADE,
+    CONSTRAINT fk_shadow_findings_org_id_linked_agent_id FOREIGN KEY (org_id, linked_agent_id) REFERENCES agents (org_id, id)
+);
+CREATE INDEX idx_shadow_findings_org_id_provider_kind_external_id ON shadow_findings (org_id, provider, kind, external_id);
+CREATE INDEX idx_shadow_findings_linked_agent_id ON shadow_findings (linked_agent_id);
+CREATE TABLE shadow_finding_signals (
+    id UUID NOT NULL,
+    org_id UUID NOT NULL,
+    finding_id UUID NOT NULL,
+    code VARCHAR(64) NOT NULL,
+    source VARCHAR(200) NOT NULL,
+    observed JSONB NOT NULL,
+    scan_id UUID,
+    detected_at TIMESTAMPTZ NOT NULL,
+    CONSTRAINT pk_shadow_finding_signals PRIMARY KEY (id),
+    CONSTRAINT uq_shadow_finding_signals_finding_id_code_source UNIQUE (finding_id, code, source),
+    CONSTRAINT fk_shadow_finding_signals_org_id_finding_id FOREIGN KEY (org_id, finding_id) REFERENCES shadow_findings (org_id, id) ON DELETE CASCADE
+);
+CREATE TABLE shadow_scan_findings (
+    org_id UUID NOT NULL,
+    scan_id UUID NOT NULL,
+    finding_id UUID NOT NULL,
+    CONSTRAINT pk_shadow_scan_findings PRIMARY KEY (scan_id, finding_id),
+    CONSTRAINT fk_shadow_scan_findings_org_id_finding_id FOREIGN KEY (org_id, finding_id) REFERENCES shadow_findings (org_id, id) ON DELETE CASCADE,
+    CONSTRAINT fk_shadow_scan_findings_org_id_scan_id FOREIGN KEY (org_id, scan_id) REFERENCES shadow_scans (org_id, id)
+);
+CREATE INDEX idx_shadow_scan_findings_finding_id ON shadow_scan_findings (finding_id);
 CREATE TABLE event_destinations (
     id UUID NOT NULL,
     org_id UUID NOT NULL,
@@ -1125,7 +1242,7 @@ CREATE TABLE IF NOT EXISTS schema_migrations (
     applied_at TIMESTAMP NOT NULL,
     PRIMARY KEY (component, version)
 );
-INSERT INTO schema_migrations (component, version, checksum, applied_at) VALUES ('core', '001_baseline', '015b7627cd5cbc144acdbb673aab70ea2026f7128e762c90ee157e76dedaa9b7', CURRENT_TIMESTAMP);
+INSERT INTO schema_migrations (component, version, checksum, applied_at) VALUES ('core', '001_baseline', '353530db389b187390b65300929c9c9ee23b706f0c3fc28567b5f0c964b67a9f', CURRENT_TIMESTAMP);
 INSERT INTO schema_migrations (component, version, checksum, applied_at) VALUES ('ai-gateway', '001_init', '59d8ed881be77bcab51b51b7dd627b9116f6368d2fa2af125f7203833e618902', CURRENT_TIMESTAMP);
 INSERT INTO schema_migrations (component, version, checksum, applied_at) VALUES ('ai-hub', '001_init', '39c76a4ba258d6669412e00248b408d9ca56592a7065e3f2e8ab5b409726c719', CURRENT_TIMESTAMP);
 INSERT INTO schema_migrations (component, version, checksum, applied_at) VALUES ('observability', '001_init', 'fb8e6b30574a217b56f01a675c2eb57408f8614ddefe4c2517a2492fa1deb649', CURRENT_TIMESTAMP);

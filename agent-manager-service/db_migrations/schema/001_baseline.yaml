@@ -217,6 +217,149 @@ tables:
     primary_key: [id]
     indexes: [[available_at, id], [secret_id], [provider, external_ref]]
 
+  # --- Shadow agent discovery ---------------------------------------------------------------
+  # The platform connections an org scans, the scans, the agents they found (findings), each agent's evidence
+  # (signals) and which agents each scan saw. No row holds a prompt, a completion or a tool payload.
+
+  # A connection's credential is a row in secrets (secret_id). Only AI platform connections hold one; a source code
+  # host (github) and an uploaded inventory (custom) have none. name_key is the lowercased name, so names are
+  # unique per org whatever their case.
+  - name: shadow_connections
+    columns:
+      - {name: id, type: id}
+      - {name: org_id, type: id}
+      - {name: name, type: text, size: 100}
+      - {name: name_key, type: text, size: 100}
+      - {name: provider, type: text, size: 32}
+      - {name: config, type: json}
+      - {name: secret_id, type: id, nullable: true}
+      - {name: secret_hints, type: json}
+      - {name: last_tested_at, type: time, nullable: true}
+      - {name: last_test_result, type: json, nullable: true}
+      - {name: last_upload_at, type: time, nullable: true}
+      - {name: created_by, type: text, size: 255, nullable: true}
+      - {name: created_at, type: time}
+      - {name: updated_at, type: time}
+    primary_key: [id]
+    unique: [[org_id, name_key], [org_id, id]]
+    foreign_keys:
+      - {columns: [org_id, secret_id], references: secrets, ref_columns: [org_id, id]}
+    indexes: [[secret_id]]
+
+  # A pending scan is a source code scan or an inventory upload waiting for its results; the worker never claims
+  # it. inventory_upload and end_reason are the values queries filter on, kept out of the JSON (rule 1).
+  - name: shadow_scans
+    columns:
+      - {name: id, type: id}
+      - {name: org_id, type: id}
+      - {name: status, type: text, size: 16}
+      - {name: inventory_upload, type: bool}
+      - {name: options, type: json}
+      - {name: results, type: json}
+      - {name: findings_count, type: int}
+      - {name: end_reason, type: text, size: 16, nullable: true}
+      - {name: requested_by, type: text, size: 255, nullable: true}
+      - {name: attempts, type: int}
+      - {name: claimed_by, type: text, size: 255, nullable: true}
+      - {name: claimed_until, type: time, nullable: true}
+      - {name: started_at, type: time, nullable: true}
+      - {name: finished_at, type: time, nullable: true}
+      - {name: scan_token_sha256, type: binary, nullable: true}
+      - {name: publish_body_sha256, type: binary, nullable: true}
+      - {name: created_at, type: time}
+      - {name: updated_at, type: time}
+    primary_key: [id]
+    unique: [[org_id, id]]
+    checks:
+      - "status IN ('pending', 'queued', 'running', 'succeeded', 'partial', 'failed')"
+      - "end_reason IN ('expired', 'cancelled', 'superseded')"
+    indexes: [[org_id, created_at], [status, claimed_until], [status, created_at]]
+
+  # The connections a scan covers. No foreign key to shadow_connections: a scan keeps its history after a
+  # connection is deleted.
+  - name: shadow_scan_connections
+    columns:
+      - {name: org_id, type: id}
+      - {name: scan_id, type: id}
+      - {name: connection_id, type: id}
+    primary_key: [scan_id, connection_id]
+    foreign_keys:
+      - {columns: [org_id, scan_id], references: shadow_scans, ref_columns: [org_id, id], on_delete: cascade}
+    indexes: [[org_id, connection_id]]
+
+  # At most one queued or running scan per org: queuing a scan inserts its row, so a second one for the org fails
+  # on the primary key. The row is deleted when the scan finishes.
+  - name: shadow_active_scans
+    columns:
+      - {name: org_id, type: id}
+      - {name: scan_id, type: id}
+    primary_key: [org_id]
+    foreign_keys:
+      - {columns: [org_id, scan_id], references: shadow_scans, ref_columns: [org_id, id], on_delete: cascade}
+
+  # An agent a connection found. present is false once a complete listing of the connection no longer returns it.
+  # linked_agent_id is the agent it was onboarded as; the service unlinks findings before deleting an agent.
+  - name: shadow_findings
+    columns:
+      - {name: id, type: id}
+      - {name: org_id, type: id}
+      - {name: connection_id, type: id}
+      - {name: provider, type: text, size: 32}
+      - {name: kind, type: text, size: 32}
+      - {name: external_id, type: text, size: 1024}
+      - {name: display_name, type: text, size: 255}
+      - {name: scope, type: text, size: 256, nullable: true}
+      - {name: state, type: text, size: 64, nullable: true}
+      - {name: owner_hint, type: json}
+      - {name: attributes, type: json}
+      - {name: related, type: json}
+      - {name: provider_created_at, type: time, nullable: true}
+      - {name: first_seen_at, type: time}
+      - {name: last_seen_at, type: time}
+      - {name: last_scan_id, type: id, nullable: true}
+      - {name: present, type: bool}
+      - {name: linked_agent_id, type: id, nullable: true}
+      - {name: onboarded_at, type: time, nullable: true}
+      - {name: onboarded_by, type: text, size: 255, nullable: true}
+      - {name: hidden_at, type: time, nullable: true}
+      - {name: hidden_by, type: text, size: 255, nullable: true}
+      - {name: created_at, type: time}
+      - {name: updated_at, type: time}
+    primary_key: [id]
+    unique: [[org_id, connection_id, kind, external_id], [org_id, id]]
+    foreign_keys:
+      - {columns: [org_id, connection_id], references: shadow_connections, ref_columns: [org_id, id], on_delete: cascade}
+      - {columns: [org_id, linked_agent_id], references: agents, ref_columns: [org_id, id]}
+    indexes: [[org_id, provider, kind, external_id], [linked_agent_id]]
+
+  # An agent's evidence: the listing that returned it, or a source code detector that matched.
+  - name: shadow_finding_signals
+    columns:
+      - {name: id, type: id}
+      - {name: org_id, type: id}
+      - {name: finding_id, type: id}
+      - {name: code, type: text, size: 64}
+      - {name: source, type: text, size: 200}
+      - {name: observed, type: json}
+      - {name: scan_id, type: id, nullable: true}
+      - {name: detected_at, type: time}
+    primary_key: [id]
+    unique: [[finding_id, code, source]]
+    foreign_keys:
+      - {columns: [org_id, finding_id], references: shadow_findings, ref_columns: [org_id, id], on_delete: cascade}
+
+  # Which agents each scan saw. Only the finding cascades (rule 7): the service deletes a scan's rows before the scan.
+  - name: shadow_scan_findings
+    columns:
+      - {name: org_id, type: id}
+      - {name: scan_id, type: id}
+      - {name: finding_id, type: id}
+    primary_key: [scan_id, finding_id]
+    foreign_keys:
+      - {columns: [org_id, finding_id], references: shadow_findings, ref_columns: [org_id, id], on_delete: cascade}
+      - {columns: [org_id, scan_id], references: shadow_scans, ref_columns: [org_id, id]}
+    indexes: [[finding_id]]
+
   # --- Events -------------------------------------------------------------------------------
 
   - name: event_destinations
