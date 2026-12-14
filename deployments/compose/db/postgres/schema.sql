@@ -267,8 +267,6 @@ CREATE TABLE shadow_findings (
     linked_agent_id UUID,
     onboarded_at TIMESTAMPTZ,
     onboarded_by VARCHAR(255),
-    hidden_at TIMESTAMPTZ,
-    hidden_by VARCHAR(255),
     created_at TIMESTAMPTZ NOT NULL,
     updated_at TIMESTAMPTZ NOT NULL,
     CONSTRAINT pk_shadow_findings PRIMARY KEY (id),
@@ -1242,7 +1240,7 @@ CREATE TABLE IF NOT EXISTS schema_migrations (
     applied_at TIMESTAMP NOT NULL,
     PRIMARY KEY (component, version)
 );
-INSERT INTO schema_migrations (component, version, checksum, applied_at) VALUES ('core', '001_baseline', '353530db389b187390b65300929c9c9ee23b706f0c3fc28567b5f0c964b67a9f', CURRENT_TIMESTAMP);
+INSERT INTO schema_migrations (component, version, checksum, applied_at) VALUES ('core', '001_baseline', 'bf807f4b567c42e57dc12333686609b9ee571d9dc8e9900f928bfcf9f1e4f881', CURRENT_TIMESTAMP);
 INSERT INTO schema_migrations (component, version, checksum, applied_at) VALUES ('ai-gateway', '001_init', '59d8ed881be77bcab51b51b7dd627b9116f6368d2fa2af125f7203833e618902', CURRENT_TIMESTAMP);
 INSERT INTO schema_migrations (component, version, checksum, applied_at) VALUES ('ai-hub', '001_init', '39c76a4ba258d6669412e00248b408d9ca56592a7065e3f2e8ab5b409726c719', CURRENT_TIMESTAMP);
 INSERT INTO schema_migrations (component, version, checksum, applied_at) VALUES ('observability', '001_init', 'fb8e6b30574a217b56f01a675c2eb57408f8614ddefe4c2517a2492fa1deb649', CURRENT_TIMESTAMP);

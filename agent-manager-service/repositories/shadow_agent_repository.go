@@ -293,17 +293,9 @@ type ShadowAgentRepository interface {
 	// gorm.ErrRecordNotFound when the org has no such finding, and
 	// utils.ErrAgentNotFound when the org has no agent agentID.
 	OnboardFinding(ctx context.Context, orgID, id, agentID uuid.UUID, by string, at time.Time) error
-	// SetFindingHidden removes an onboarded agent from the unmanaged agents
-	// list (hidden true) or puts it back (false), on every connection's
-	// finding of it. Hiding fails with utils.ErrShadowNotOnboarded when the
-	// agent is not onboarded, and both fail with gorm.ErrRecordNotFound when
-	// the org has no such finding.
-	SetFindingHidden(ctx context.Context, orgID, id uuid.UUID, hidden bool, by string, at time.Time) error
 	// UnlinkAgent removes the onboarding link to agentID, before the agent is
 	// deleted: every finding of the org linked to it, on every connection, is
-	// unmanaged again and back in the unmanaged agents list (only an
-	// onboarded agent can be hidden, so its hidden flag goes too). It returns
-	// how many rows it changed.
+	// unmanaged again. It returns how many rows it changed.
 	UnlinkAgent(ctx context.Context, orgID, agentID uuid.UUID) (int64, error)
 	// DeleteFinding deletes an agent: every row of it (one per connection
 	// that found it) with its evidence and its per-scan links. It returns
@@ -1266,7 +1258,6 @@ func writeShadowFindings(
 			ProviderCreatedAt: f.ProviderCreatedAt, FirstSeenAt: seenAt, LastSeenAt: seenAt, LastScanID: scanID,
 			Present:       true,
 			LinkedAgentID: link.LinkedAgentID, OnboardedAt: link.OnboardedAt, OnboardedBy: link.OnboardedBy,
-			HiddenAt: link.HiddenAt, HiddenBy: link.HiddenBy,
 			CreatedAt: stamp, UpdatedAt: stamp,
 		}
 		ids[key] = row.ID
@@ -1283,9 +1274,8 @@ func writeShadowFindings(
 // shadowAgentOnboardings returns, for each agent of fresh that is onboarded,
 // the onboarding link a new finding of it starts with: the link the same
 // agent already has through another connection (the earliest onboarding), so
-// an onboarded agent stays onboarded (and out of the list, when it was
-// removed from it) when another connection finds it. A finding that exists
-// already keeps its own link.
+// an onboarded agent stays onboarded when another connection finds it. A
+// finding that exists already keeps its own link.
 func shadowAgentOnboardings(
 	tx *gorm.DB, orgID uuid.UUID, fresh []shadowFindingRow,
 ) (map[shadowAgentKey]models.ShadowFinding, error) {
@@ -1301,8 +1291,7 @@ func shadowAgentOnboardings(
 	links := make(map[shadowAgentKey]models.ShadowFinding)
 	for _, chunk := range dbx.Chunks(externalIDs) {
 		var found []models.ShadowFinding
-		if err := tx.Select("provider", "kind", "external_id", "linked_agent_id", "onboarded_at", "onboarded_by",
-			"hidden_at", "hidden_by").
+		if err := tx.Select("provider", "kind", "external_id", "linked_agent_id", "onboarded_at", "onboarded_by").
 			Where("org_id = ? AND linked_agent_id IS NOT NULL AND external_id IN ?", orgID, chunk).
 			Order("onboarded_at, id").Find(&found).Error; err != nil {
 			return nil, err
@@ -1727,9 +1716,8 @@ func (r *shadowAgentRepository) ListFindings(
 			q = q.Where("f.id IN (?)", db.Model(&models.ShadowScanFinding{}).Select("finding_id").
 				Where("org_id = ? AND scan_id = ?", orgID, *flt.ScanID))
 		} else {
-			// The agents their platforms still list, less the onboarded agents
-			// removed from the list.
-			q = q.Where("f.present = ? AND f.hidden_at IS NULL", true)
+			// The agents their platforms still list.
+			q = q.Where("f.present = ?", true)
 		}
 		if flt.Provider != "" {
 			q = q.Where("f.provider = ?", flt.Provider)
@@ -1918,43 +1906,11 @@ func (r *shadowAgentRepository) OnboardFinding(
 	return err
 }
 
-func (r *shadowAgentRepository) SetFindingHidden(
-	ctx context.Context, orgID, id uuid.UUID, hidden bool, by string, at time.Time,
-) error {
-	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		agent, err := shadowFindingAgent(tx, orgID, id)
-		if err != nil {
-			return err
-		}
-		if hidden && agent.LinkedAgentID == nil {
-			return utils.ErrShadowNotOnboarded
-		}
-		// Every connection's finding of the agent (one link per agent, see
-		// OnboardFinding).
-		q := tx.Model(&models.ShadowFinding{}).Where(shadowSameAgent, orgID, agent.Provider, agent.Kind, agent.ExternalID)
-		if !hidden {
-			return q.Updates(map[string]any{"hidden_at": nil, "hidden_by": nil, "updated_at": dbx.Now()}).Error
-		}
-		// Check the link again on each row: UnlinkAgent can commit after the
-		// read above, and a row it cleared must stay listed.
-		res := q.Where("linked_agent_id IS NOT NULL").
-			Updates(map[string]any{"hidden_at": at, "hidden_by": optional(by), "updated_at": dbx.Now()})
-		if res.Error != nil {
-			return res.Error
-		}
-		if res.RowsAffected == 0 {
-			return utils.ErrShadowNotOnboarded
-		}
-		return nil
-	})
-}
-
 func (r *shadowAgentRepository) UnlinkAgent(ctx context.Context, orgID, agentID uuid.UUID) (int64, error) {
 	res := r.db.WithContext(ctx).Model(&models.ShadowFinding{}).
 		Where("org_id = ? AND linked_agent_id = ?", orgID, agentID).
 		Updates(map[string]any{
-			"linked_agent_id": nil, "onboarded_at": nil, "onboarded_by": nil,
-			"hidden_at": nil, "hidden_by": nil, "updated_at": dbx.Now(),
+			"linked_agent_id": nil, "onboarded_at": nil, "onboarded_by": nil, "updated_at": dbx.Now(),
 		})
 	return res.RowsAffected, res.Error
 }

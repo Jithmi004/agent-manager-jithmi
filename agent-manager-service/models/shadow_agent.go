@@ -416,13 +416,8 @@ type ShadowFinding struct {
 	LinkedAgentID *uuid.UUID `gorm:"column:linked_agent_id"`
 	OnboardedAt   *time.Time `gorm:"column:onboarded_at"`
 	OnboardedBy   *string    `gorm:"column:onboarded_by"`
-	// HiddenAt is when the onboarded agent was removed from the unmanaged
-	// agents list (nil while it is listed), and HiddenBy who removed it.
-	// Every connection's finding of the agent carries it, and scans keep it.
-	HiddenAt  *time.Time `gorm:"column:hidden_at"`
-	HiddenBy  *string    `gorm:"column:hidden_by"`
-	CreatedAt time.Time  `gorm:"column:created_at"`
-	UpdatedAt time.Time  `gorm:"column:updated_at"`
+	CreatedAt     time.Time  `gorm:"column:created_at"`
+	UpdatedAt     time.Time  `gorm:"column:updated_at"`
 }
 
 func (ShadowFinding) TableName() string { return "shadow_findings" }

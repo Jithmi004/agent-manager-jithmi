@@ -288,8 +288,6 @@ CREATE TABLE shadow_findings (
     linked_agent_id TEXT,
     onboarded_at TIMESTAMP,
     onboarded_by TEXT,
-    hidden_at TIMESTAMP,
-    hidden_by TEXT,
     created_at TIMESTAMP NOT NULL,
     updated_at TIMESTAMP NOT NULL,
     CONSTRAINT pk_shadow_findings PRIMARY KEY (id),

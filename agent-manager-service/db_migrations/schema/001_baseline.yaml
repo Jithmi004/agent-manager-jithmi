@@ -321,8 +321,6 @@ tables:
       - {name: linked_agent_id, type: id, nullable: true}
       - {name: onboarded_at, type: time, nullable: true}
       - {name: onboarded_by, type: text, size: 255, nullable: true}
-      - {name: hidden_at, type: time, nullable: true}
-      - {name: hidden_by, type: text, size: 255, nullable: true}
       - {name: created_at, type: time}
       - {name: updated_at, type: time}
     primary_key: [id]

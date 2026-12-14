@@ -164,7 +164,7 @@ func TestShadowListFindingsMostRecentlySeenFirst(t *testing.T) {
 }
 
 // An agent a complete listing no longer returns is marked as no longer
-// present, and hidden; an incomplete listing marks nothing; finding the
+// present, and left out of the list; an incomplete listing marks nothing; finding the
 // agent again brings it back.
 func TestShadowPresenceFollowsCompleteListings(t *testing.T) {
 	ctx := context.Background()
@@ -1482,78 +1482,6 @@ func TestShadowPublishedEvidenceIsDatedByItsScan(t *testing.T) {
 	assert.Equal(t, "github.d2_agent_import", signals[0].Code)
 }
 
-// An onboarded agent removed from the list stays out of it: on every
-// connection, after a later scan, and when another connection finds it.
-// Putting it back lists it again; an agent that is not onboarded cannot be
-// removed.
-func TestShadowOnboardedAgentRemovedFromTheList(t *testing.T) {
-	ctx := context.Background()
-	repo := NewShadowAgentRepository(db.GetDB(), testSecrets(t))
-	ou := uuid.MustParse(newOrg(t))
-	a := newShadowConnection(t, repo, ou, "Alpha")
-	b := newShadowConnection(t, repo, ou, "Beta")
-	t0 := time.Now().UTC().Truncate(time.Microsecond)
-	apply := func(c *models.ShadowConnection, at time.Time, ids ...string) {
-		t.Helper()
-		in := ShadowConnectionApply{OrgID: ou, ConnectionID: c.ID, ScanID: newShadowScan(t, repo, ou), ScanStartedAt: at, Complete: true}
-		for _, id := range ids {
-			in.Findings = append(in.Findings, agentInput(id, "Agent "+id, at))
-		}
-		_, err := repo.ApplyConnectionResult(ctx, in)
-		require.NoError(t, err)
-	}
-	listed := func() []string {
-		t.Helper()
-		rows, total, err := repo.ListFindings(ctx, ou, ShadowFindingFilter{Limit: 10})
-		require.NoError(t, err)
-		out := []string{}
-		for _, r := range rows {
-			out = append(out, r.ExternalID)
-		}
-		assert.Equal(t, len(out), total)
-		return out
-	}
-	apply(a, t0, "agent_kept", "agent_removed")
-	rows, _, err := repo.ListFindings(ctx, ou, ShadowFindingFilter{Search: "agent_removed", Limit: 10})
-	require.NoError(t, err)
-	require.Len(t, rows, 1)
-	removed := rows[0]
-
-	err = repo.SetFindingHidden(ctx, ou, removed.ID, true, "user-1", t0)
-	assert.ErrorIs(t, err, utils.ErrShadowNotOnboarded, "only an onboarded agent can be removed")
-	assert.True(t, IsShadowNotFound(repo.SetFindingHidden(ctx, ou, uuid.New(), true, "user-1", t0)))
-	assert.True(t, IsShadowNotFound(repo.SetFindingHidden(ctx, uuid.New(), removed.ID, true, "user-1", t0)),
-		"another org cannot change it")
-
-	require.NoError(t, repo.OnboardFinding(ctx, ou, removed.ID, ensureAgent(t, ou.String(), "default", "removed-agent"), "user-1", t0))
-	require.NoError(t, repo.SetFindingHidden(ctx, ou, removed.ID, true, "user-1", t0))
-	assert.ElementsMatch(t, []string{"agent_kept"}, listed())
-	got, err := repo.GetFinding(ctx, ou, removed.ID)
-	require.NoError(t, err)
-	require.NotNil(t, got.HiddenAt, "it can still be opened")
-	assert.Equal(t, "user-1", deref(got.HiddenBy))
-	sum, err := repo.Summary(ctx, ou)
-	require.NoError(t, err)
-	assert.Equal(t, 2, sum.Total, "the summary still counts it")
-	assert.Equal(t, 1, sum.Onboarded)
-
-	// A later scan, and another connection that finds it, keep it out.
-	apply(a, t0.Add(time.Minute), "agent_kept", "agent_removed")
-	apply(b, t0.Add(2*time.Minute), "agent_removed")
-	assert.ElementsMatch(t, []string{"agent_kept"}, listed())
-	var visible int64
-	require.NoError(t, db.GetDB().Raw(`SELECT COUNT(*) FROM shadow_findings WHERE org_id = ? AND external_id = 'agent_removed' AND hidden_at IS NULL`, ou).Scan(&visible).Error)
-	assert.Zero(t, visible, "every connection's row carries it")
-
-	// Put back: listed again, on every connection.
-	require.NoError(t, repo.SetFindingHidden(ctx, ou, removed.ID, false, "user-2", t0))
-	assert.ElementsMatch(t, []string{"agent_kept", "agent_removed"}, listed())
-	got, err = repo.GetFinding(ctx, ou, removed.ID)
-	require.NoError(t, err)
-	assert.Nil(t, got.HiddenAt)
-	assert.Empty(t, got.HiddenBy)
-}
-
 // Deleting the agent a finding was onboarded as unlinks it on every
 // connection, so it is unmanaged and listed again (issue #2720).
 func TestShadowUnlinkAgent(t *testing.T) {
@@ -1584,7 +1512,6 @@ func TestShadowUnlinkAgent(t *testing.T) {
 	apply(ou, b, t0.Add(time.Minute), "agent_deleted")
 	apply(otherOU, other, t0, "agent_deleted")
 	require.NoError(t, repo.OnboardFinding(ctx, ou, findingID(ou, "agent_deleted"), ensureAgent(t, ou.String(), "default", "my-agent"), "user-1", t0))
-	require.NoError(t, repo.SetFindingHidden(ctx, ou, findingID(ou, "agent_deleted"), true, "user-1", t0))
 	require.NoError(t, repo.OnboardFinding(ctx, ou, findingID(ou, "agent_kept"), ensureAgent(t, ou.String(), "default", "kept-agent"), "user-1", t0))
 	require.NoError(t, repo.OnboardFinding(ctx, otherOU, findingID(otherOU, "agent_deleted"), ensureAgent(t, otherOU.String(), "default", "my-agent"), "user-1", t0))
 	sum, err := repo.Summary(ctx, ou)
@@ -1600,8 +1527,7 @@ func TestShadowUnlinkAgent(t *testing.T) {
 	assert.Equal(t, int64(2), n, "the agent's row on each connection")
 	var stale int64
 	require.NoError(t, db.GetDB().Raw(`SELECT COUNT(*) FROM shadow_findings WHERE org_id = ? AND external_id = 'agent_deleted'
-		AND (linked_agent_id IS NOT NULL OR onboarded_at IS NOT NULL OR onboarded_by IS NOT NULL
-			OR hidden_at IS NOT NULL OR hidden_by IS NOT NULL)`, ou).Scan(&stale).Error)
+		AND (linked_agent_id IS NOT NULL OR onboarded_at IS NOT NULL OR onboarded_by IS NOT NULL)`, ou).Scan(&stale).Error)
 	assert.Zero(t, stale, "every connection's row is unlinked and listed again")
 
 	off := false
@@ -1630,57 +1556,6 @@ func TestShadowUnlinkAgent(t *testing.T) {
 	n, err = repo.UnlinkAgent(ctx, ou, ensureAgent(t, ou.String(), "default", "my-agent"))
 	require.NoError(t, err)
 	assert.Zero(t, n, "unlinking again changes nothing")
-}
-
-// Hiding checks the link again in its update, so an unlink that commits after
-// SetFindingHidden read the finding leaves the agent listed.
-func TestShadowHideAfterUnlinkChangesNothing(t *testing.T) {
-	ctx := context.Background()
-	repo := NewShadowAgentRepository(db.GetDB(), testSecrets(t))
-	ou := uuid.MustParse(newOrg(t))
-	t0 := time.Now().UTC().Truncate(time.Microsecond)
-	for i, name := range []string{"Alpha", "Beta"} {
-		c := newShadowConnection(t, repo, ou, name)
-		at := t0.Add(time.Duration(i) * time.Minute)
-		_, err := repo.ApplyConnectionResult(ctx, ShadowConnectionApply{
-			OrgID: ou, ConnectionID: c.ID, ScanID: newShadowScan(t, repo, ou), ScanStartedAt: at, Complete: true,
-			Findings: []ShadowFindingInput{agentInput("agent_deleted", "Agent agent_deleted", at)},
-		})
-		require.NoError(t, err)
-	}
-	rows, _, err := repo.ListFindings(ctx, ou, ShadowFindingFilter{Limit: 10})
-	require.NoError(t, err)
-	require.Len(t, rows, 1)
-	id := rows[0].ID
-	require.NoError(t, repo.OnboardFinding(ctx, ou, id, ensureAgent(t, ou.String(), "default", "my-agent"), "user-1", t0))
-
-	// The unlink holds the rows, uncommitted, while the hide reads the
-	// finding (still linked) and waits on its update.
-	unlink := db.GetDB().Begin()
-	require.NoError(t, unlink.Error)
-	t.Cleanup(func() { unlink.Rollback() })
-	n, err := NewShadowAgentRepository(unlink, testSecrets(t)).UnlinkAgent(ctx, ou, ensureAgent(t, ou.String(), "default", "my-agent"))
-	require.NoError(t, err)
-	require.Equal(t, int64(2), n)
-	hidden := make(chan error, 1)
-	go func() { hidden <- repo.SetFindingHidden(ctx, ou, id, true, "user-1", t0) }()
-	select {
-	case err := <-hidden:
-		t.Fatalf("the hide did not wait for the unlink: %v", err)
-	case <-time.After(200 * time.Millisecond):
-	}
-	require.NoError(t, unlink.Commit().Error)
-
-	select {
-	case err = <-hidden:
-		assert.ErrorIs(t, err, utils.ErrShadowNotOnboarded)
-	case <-time.After(5 * time.Second):
-		t.Fatal("the hide did not finish")
-	}
-	var stale int64
-	require.NoError(t, db.GetDB().Raw(`SELECT COUNT(*) FROM shadow_findings WHERE org_id = ?
-		AND (hidden_at IS NOT NULL OR hidden_by IS NOT NULL OR linked_agent_id IS NOT NULL)`, ou).Scan(&stale).Error)
-	assert.Zero(t, stale, "the unlinked agent stays in the unmanaged list")
 }
 
 // uploadedScan is a finished scan of one connection made from an inventory

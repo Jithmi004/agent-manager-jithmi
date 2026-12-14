@@ -273,8 +273,6 @@ CREATE TABLE shadow_findings (
     linked_agent_id UUID,
     onboarded_at TIMESTAMPTZ,
     onboarded_by VARCHAR(255),
-    hidden_at TIMESTAMPTZ,
-    hidden_by VARCHAR(255),
     created_at TIMESTAMPTZ NOT NULL,
     updated_at TIMESTAMPTZ NOT NULL,
     CONSTRAINT pk_shadow_findings PRIMARY KEY (id),
