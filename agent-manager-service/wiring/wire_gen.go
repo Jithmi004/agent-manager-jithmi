@@ -9,9 +9,6 @@ package wiring
 import (
 	"context"
 	"fmt"
-	"log/slog"
-	"time"
-
 	"github.com/google/wire"
 	"github.com/wso2/agent-manager/agent-manager-service/audit"
 	"github.com/wso2/agent-manager/agent-manager-service/clients/secretmanagersvc"
@@ -28,7 +25,15 @@ import (
 	"github.com/wso2/agent-manager/agent-manager-service/services/eventdestinations"
 	"github.com/wso2/agent-manager/agent-manager-service/services/eventdestinations/notify"
 	"github.com/wso2/agent-manager/agent-manager-service/services/eventdestinations/webhook"
+	"github.com/wso2/agent-manager/agent-manager-service/services/shadowagents"
+	"github.com/wso2/agent-manager/agent-manager-service/services/shadowagents/connectors/anthropic"
+	"github.com/wso2/agent-manager/agent-manager-service/services/shadowagents/connectors/azure"
+	"github.com/wso2/agent-manager/agent-manager-service/services/shadowagents/connectors/bedrock"
+	"github.com/wso2/agent-manager/agent-manager-service/services/shadowagents/connectors/google"
+	"github.com/wso2/agent-manager/agent-manager-service/services/shadowagents/connectors/openai"
 	"gorm.io/gorm"
+	"log/slog"
+	"time"
 )
 
 // Injectors from wire.go:
@@ -89,10 +94,15 @@ func InitializeAppParamsWithEnvThunderEndpoints(cfg *config.Config, db *gorm.DB,
 	llmProviderTemplateController := controllers.NewLLMProviderTemplateController(llmProviderTemplateService, lookup, service)
 	llmProviderController := controllers.NewLLMProviderController(llmProviderService, lookup, service)
 	mcpServerController := controllers.NewMCPServerController(mcpServerService, lookup, service)
+	shadowAgentRepository := repositories.NewShadowAgentRepository(db, secretStore)
+	shadowConnectors := ProvideShadowConnectors(configConfig, logger)
+	shadowAgentService := services.NewShadowAgentService(shadowAgentRepository, shadowConnectors, agentManagerService, logger)
+	shadowAgentController := controllers.NewShadowAgentController(shadowAgentService)
 	agentThunderClientRepository := ProvideAgentThunderClientRepository(db)
 	agentThunderReconcilerService := services.NewAgentThunderReconcilerService(agentThunderProvisioning, agentThunderClientRepository, logger)
 	secretJobRunner := repositories.NewSecretJobRunner(db, vaults, logger)
 	secretJobWorker := services.NewSecretJobWorker(secretJobRunner, logger)
+	shadowAgentScanner := services.NewShadowAgentScanner(shadowAgentRepository, shadowConnectors, logger)
 	bus, err := ProvideEventBus(configConfig, logger)
 	if err != nil {
 		return nil, err
@@ -126,8 +136,10 @@ func InitializeAppParamsWithEnvThunderEndpoints(cfg *config.Config, db *gorm.DB,
 		LLMProviderTemplateController: llmProviderTemplateController,
 		LLMProviderController:         llmProviderController,
 		MCPServerController:           mcpServerController,
+		ShadowAgentController:         shadowAgentController,
 		AgentThunderReconciler:        agentThunderReconcilerService,
 		SecretJobWorker:               secretJobWorker,
+		ShadowAgentScanner:            shadowAgentScanner,
 		InfraResourceManager:          infraResourceManager,
 		AgentManagerService:           agentManagerService,
 		AgentTokenManagerService:      agentTokenManagerService,
@@ -216,9 +228,14 @@ func InitializeTestAppParamsWithClientMocks(cfg *config.Config, db *gorm.DB, aut
 	llmProviderTemplateController := controllers.NewLLMProviderTemplateController(llmProviderTemplateService, lookup, service)
 	llmProviderController := controllers.NewLLMProviderController(llmProviderService, lookup, service)
 	mcpServerController := controllers.NewMCPServerController(mcpServerService, lookup, service)
+	shadowAgentRepository := repositories.NewShadowAgentRepository(db, secretStore)
+	shadowConnectors := ProvideShadowConnectors(configConfig, logger)
+	shadowAgentService := services.NewShadowAgentService(shadowAgentRepository, shadowConnectors, agentManagerService, logger)
+	shadowAgentController := controllers.NewShadowAgentController(shadowAgentService)
 	agentThunderReconcilerService := services.NewAgentThunderReconcilerService(agentThunderProvisioningService, agentThunderClientRepository, logger)
 	secretJobRunner := repositories.NewSecretJobRunner(db, vaults, logger)
 	secretJobWorker := services.NewSecretJobWorker(secretJobRunner, logger)
+	shadowAgentScanner := services.NewShadowAgentScanner(shadowAgentRepository, shadowConnectors, logger)
 	bus, err := ProvideEventBus(configConfig, logger)
 	if err != nil {
 		return nil, err
@@ -245,8 +262,10 @@ func InitializeTestAppParamsWithClientMocks(cfg *config.Config, db *gorm.DB, aut
 		LLMProviderTemplateController: llmProviderTemplateController,
 		LLMProviderController:         llmProviderController,
 		MCPServerController:           mcpServerController,
+		ShadowAgentController:         shadowAgentController,
 		AgentThunderReconciler:        agentThunderReconcilerService,
 		SecretJobWorker:               secretJobWorker,
+		ShadowAgentScanner:            shadowAgentScanner,
 		InfraResourceManager:          infraResourceManager,
 		AgentManagerService:           agentManagerService,
 		AgentTokenManagerService:      agentTokenManagerService,
@@ -291,10 +310,10 @@ var clientProviderSet = wire.NewSet(repositories.NewPlatformRepo, ProvideSecretM
 )
 
 var serviceProviderSet = wire.NewSet(services.NewAgentManagerService, services.NewInfraResourceManager, services.NewAgentTokenManagerService, fileauth.NewService, ProvideThunderConfig, services.NewAgentThunderReconcilerService, services.NewSecretJobWorker, services.NewEnvironmentService, ProvideEventBus,
-	ProvideEventPublisher, repositories.NewEventOutboxRepository, ProvideDestinationDrivers, services.NewEventDestinationService, services.NewEventSubscriptionService, wire.Bind(new(services.EventsCleaner), new(services.EventSubscriptionService)), wire.Bind(new(services.DestinationResolver), new(services.EventDestinationService)), services.NewEventDispatcherService, services.NewLLMProviderTemplateService, services.NewLLMProviderService, services.NewMCPServerService, managed.NewService, managed.NewLookup, wire.Bind(new(services.ManagedLookup), new(*managed.Lookup)), wire.Bind(new(services.ManagedReleaser), new(*managed.Service)),
+	ProvideEventPublisher, repositories.NewEventOutboxRepository, ProvideDestinationDrivers, services.NewEventDestinationService, services.NewEventSubscriptionService, wire.Bind(new(services.EventsCleaner), new(services.EventSubscriptionService)), wire.Bind(new(services.DestinationResolver), new(services.EventDestinationService)), services.NewEventDispatcherService, services.NewLLMProviderTemplateService, services.NewLLMProviderService, services.NewMCPServerService, managed.NewService, managed.NewLookup, wire.Bind(new(services.ManagedLookup), new(*managed.Lookup)), wire.Bind(new(services.ManagedReleaser), new(*managed.Service)), ProvideShadowConnectors, services.NewShadowAgentService, wire.Bind(new(services.ShadowAgentLookup), new(services.AgentManagerService)), services.NewShadowAgentScanner,
 )
 
-var controllerProviderSet = wire.NewSet(controllers.NewAgentController, controllers.NewInfraResourceController, controllers.NewAgentTokenController, controllers.NewEnvironmentController, controllers.NewIdentityController, controllers.NewEventsController, controllers.NewLLMProviderTemplateController, controllers.NewLLMProviderController, controllers.NewMCPServerController)
+var controllerProviderSet = wire.NewSet(controllers.NewAgentController, controllers.NewInfraResourceController, controllers.NewAgentTokenController, controllers.NewEnvironmentController, controllers.NewIdentityController, controllers.NewEventsController, controllers.NewLLMProviderTemplateController, controllers.NewLLMProviderController, controllers.NewMCPServerController, controllers.NewShadowAgentController)
 
 var testClientProviderSet = wire.NewSet(
 	ProvideTestPlatformRepository,
@@ -348,7 +367,7 @@ var loggerProviderSet = wire.NewSet(
 )
 
 var repositoryProviderSet = wire.NewSet(
-	ProvideAgentThunderClientRepository, repositories.NewEventRepository, repositories.NewLLMProviderTemplateRepo, repositories.NewLLMProviderRepo, repositories.NewMCPServerRepo,
+	ProvideAgentThunderClientRepository, repositories.NewEventRepository, repositories.NewLLMProviderTemplateRepo, repositories.NewLLMProviderRepo, repositories.NewMCPServerRepo, repositories.NewShadowAgentRepository,
 )
 
 // Test client providers
@@ -372,6 +391,26 @@ func ProvideEnvThunderResolver(readSystemClient thundersvc.ReadSystemClientFunc,
 
 func ProvideEnvThunderResolverWithEndpoints(readSystemClient thundersvc.ReadSystemClientFunc, readThunderURL thundersvc.ReadThunderURLFunc, endpointResolver thundersvc.EnvThunderEndpointResolver) thundersvc.EnvThunderResolver {
 	return thundersvc.NewEnvThunderResolverWithEndpoints(readSystemClient, readThunderURL, endpointResolver)
+}
+
+// ProvideShadowConnectors registers the shadow agent discovery connector of
+// each supported cloud platform (source hosts have none: the scan command
+// scans them on the customer's machine; nor does Bring your own inventory,
+// whose agents come from uploaded files). They share one HTTP client that
+// follows a redirect only to the same origin, so a stored credential never
+// leaves the endpoint the org configured, and that reaches only public
+// addresses unless SHADOW_AGENTS_ALLOW_PRIVATE_ENDPOINTS is set.
+func ProvideShadowConnectors(cfg config.Config, logger *slog.Logger) services.ShadowConnectors {
+	httpClient := shadowagents.NewPublicHTTPClient()
+	if cfg.ShadowAgentsAllowPrivateEndpoints {
+		httpClient = shadowagents.NewHTTPClient(nil)
+	}
+	all := []shadowagents.Connector{openai.New(httpClient, logger), anthropic.New(httpClient, logger), bedrock.New(httpClient, logger), google.New(httpClient, logger), azure.NewFoundry(httpClient, logger)}
+	out := make(services.ShadowConnectors, len(all))
+	for _, c := range all {
+		out[c.Provider()] = c
+	}
+	return out
 }
 
 // ProvideDestinationDrivers registers the driver of each supported event

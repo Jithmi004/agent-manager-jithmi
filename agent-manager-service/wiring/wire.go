@@ -42,6 +42,12 @@ import (
 	"github.com/wso2/agent-manager/agent-manager-service/services/eventdestinations"
 	"github.com/wso2/agent-manager/agent-manager-service/services/eventdestinations/notify"
 	"github.com/wso2/agent-manager/agent-manager-service/services/eventdestinations/webhook"
+	"github.com/wso2/agent-manager/agent-manager-service/services/shadowagents"
+	shadowanthropic "github.com/wso2/agent-manager/agent-manager-service/services/shadowagents/connectors/anthropic"
+	shadowazure "github.com/wso2/agent-manager/agent-manager-service/services/shadowagents/connectors/azure"
+	shadowbedrock "github.com/wso2/agent-manager/agent-manager-service/services/shadowagents/connectors/bedrock"
+	shadowgoogle "github.com/wso2/agent-manager/agent-manager-service/services/shadowagents/connectors/google"
+	shadowopenai "github.com/wso2/agent-manager/agent-manager-service/services/shadowagents/connectors/openai"
 )
 
 // Provider sets
@@ -97,6 +103,10 @@ var serviceProviderSet = wire.NewSet(
 	managed.NewLookup,
 	wire.Bind(new(services.ManagedLookup), new(*managed.Lookup)),
 	wire.Bind(new(services.ManagedReleaser), new(*managed.Service)),
+	ProvideShadowConnectors,
+	services.NewShadowAgentService,
+	wire.Bind(new(services.ShadowAgentLookup), new(services.AgentManagerService)),
+	services.NewShadowAgentScanner,
 )
 
 var controllerProviderSet = wire.NewSet(
@@ -109,6 +119,7 @@ var controllerProviderSet = wire.NewSet(
 	controllers.NewLLMProviderTemplateController,
 	controllers.NewLLMProviderController,
 	controllers.NewMCPServerController,
+	controllers.NewShadowAgentController,
 )
 
 var testClientProviderSet = wire.NewSet(
@@ -174,6 +185,7 @@ var repositoryProviderSet = wire.NewSet(
 	repositories.NewLLMProviderTemplateRepo,
 	repositories.NewLLMProviderRepo,
 	repositories.NewMCPServerRepo,
+	repositories.NewShadowAgentRepository,
 )
 
 // Test client providers
@@ -197,6 +209,32 @@ func ProvideEnvThunderResolver(readSystemClient thundersvc.ReadSystemClientFunc,
 
 func ProvideEnvThunderResolverWithEndpoints(readSystemClient thundersvc.ReadSystemClientFunc, readThunderURL thundersvc.ReadThunderURLFunc, endpointResolver thundersvc.EnvThunderEndpointResolver) thundersvc.EnvThunderResolver {
 	return thundersvc.NewEnvThunderResolverWithEndpoints(readSystemClient, readThunderURL, endpointResolver)
+}
+
+// ProvideShadowConnectors registers the shadow agent discovery connector of
+// each supported cloud platform (source hosts have none: the scan command
+// scans them on the customer's machine; nor does Bring your own inventory,
+// whose agents come from uploaded files). They share one HTTP client that
+// follows a redirect only to the same origin, so a stored credential never
+// leaves the endpoint the org configured, and that reaches only public
+// addresses unless SHADOW_AGENTS_ALLOW_PRIVATE_ENDPOINTS is set.
+func ProvideShadowConnectors(cfg config.Config, logger *slog.Logger) services.ShadowConnectors {
+	httpClient := shadowagents.NewPublicHTTPClient()
+	if cfg.ShadowAgentsAllowPrivateEndpoints {
+		httpClient = shadowagents.NewHTTPClient(nil)
+	}
+	all := []shadowagents.Connector{
+		shadowopenai.New(httpClient, logger),
+		shadowanthropic.New(httpClient, logger),
+		shadowbedrock.New(httpClient, logger),
+		shadowgoogle.New(httpClient, logger),
+		shadowazure.NewFoundry(httpClient, logger),
+	}
+	out := make(services.ShadowConnectors, len(all))
+	for _, c := range all {
+		out[c.Provider()] = c
+	}
+	return out
 }
 
 // ProvideDestinationDrivers registers the driver of each supported event

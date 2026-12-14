@@ -250,6 +250,13 @@ func Run(secretProvider secretmanagersvc.Provider, opts Options) {
 		os.Exit(1)
 	}
 
+	// Runs the cloud platform scans an org admin queued for shadow agent discovery.
+	shadowAgentScannerCtx, shadowAgentScannerCancel := context.WithCancel(backgroundCtx)
+	if err := dependencies.ShadowAgentScanner.Start(shadowAgentScannerCtx); err != nil {
+		slog.Error("failed to start the shadow agent scanner", "error", err)
+		os.Exit(1)
+	}
+
 	// Start publishing events. The bus is set up in the background, so a NATS
 	// server that is still starting does not hold up the API; events raised
 	// meanwhile wait in the durable outbox.
@@ -310,6 +317,11 @@ func Run(secretProvider secretmanagersvc.Provider, opts Options) {
 		secretJobWorkerCancel()
 		if err := dependencies.SecretJobWorker.Stop(); err != nil {
 			slog.Error("error stopping secret vault job worker", "error", err)
+		}
+
+		shadowAgentScannerCancel()
+		if err := dependencies.ShadowAgentScanner.Stop(); err != nil {
+			slog.Error("error stopping the shadow agent scanner", "error", err)
 		}
 
 		eventsCancel()

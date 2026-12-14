@@ -287,6 +287,20 @@ var actionOverrides = map[string]Action{
 	// because it is the first step of registering a server.
 	"POST /mcp-servers/fetch-server-info": "mcp_server:fetch_server_info",
 
+	// Shadow agent discovery: each CRUD permission gates several operations.
+	"POST /shadow-agents/connections":                          "shadow-connection:create",
+	"PUT /shadow-agents/connections/{connectionId}":            "shadow-connection:update",
+	"DELETE /shadow-agents/connections/{connectionId}":         "shadow-connection:delete",
+	"POST /shadow-agents/connections/{connectionId}/test":      "shadow-connection:test",
+	"POST /shadow-agents/connections/{connectionId}/inventory": "shadow-inventory:upload",
+	"POST /shadow-agents/scans":                                "shadow-scan:create",
+	"DELETE /shadow-agents/scans":                              "shadow-scan:clear",
+	"DELETE /shadow-agents/scans/{scanId}":                     "shadow-scan:delete",
+	"POST /shadow-agents/scans/{scanId}/cancel":                "shadow-scan:cancel",
+	"POST /shadow-agents/findings/{findingId}/onboarding":      "shadow-finding:onboard",
+	"DELETE /shadow-agents/findings/{findingId}":               "shadow-finding:delete",
+	"DELETE /shadow-agents/findings":                           "shadow-finding:clear",
+
 	// Sensitive reads.
 	"GET /agents/{agentName}/identities":         "agent-identity:read",
 	"GET /identities/permissions":                "permission:list",

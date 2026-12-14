@@ -48,6 +48,7 @@ func registerAPIRoutes(rr *middleware.RouteRegistrar, params *wiring.AppParams) 
 	registerMCPServerRoutes(rr, params.MCPServerController)
 	registerEventsRoutes(rr, params.EventsController)
 	registerIdentityRoutes(rr, params.IdentityController)
+	registerShadowAgentRoutes(rr, params.ShadowAgentController)
 	registerTelemetryRoutes(rr)
 }
 

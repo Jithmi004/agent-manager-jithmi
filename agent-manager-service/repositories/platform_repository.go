@@ -446,6 +446,10 @@ func (r *platformRepo) DeleteAgent(ctx context.Context, ouID, projectName, agent
 	req := modkit.HookRequest{Action: modkit.ActionDelete, OrgID: a.OrgID.String(), ID: a.ID.String(), Object: stored}
 	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		_ = op.Run(ctx, tx, modkit.Finalize, req)
+		// Shadow agent findings onboarded as this agent are unmanaged again.
+		if _, err := unlinkShadowAgent(tx, a.OrgID, a.ID); err != nil {
+			return fmt.Errorf("unlinking the shadow agent findings onboarded as the agent: %w", err)
+		}
 		if err := tx.Delete(&models.Agent{}, "id = ?", a.ID).Error; err != nil {
 			return err
 		}

@@ -149,6 +149,10 @@ type ShadowFindingRow struct {
 	models.ShadowFinding
 	ConnectionName string                `gorm:"column:connection_name"`
 	FoundBy        []ShadowFindingSource `gorm:"-"`
+	// LinkedProject and LinkedAgent name the agent the finding was onboarded
+	// as (empty until it is onboarded), read from LinkedAgentID.
+	LinkedProject string `gorm:"-"`
+	LinkedAgent   string `gorm:"-"`
 }
 
 // ShadowSummary counts an org's agents (each agent once, however many
@@ -1760,6 +1764,9 @@ func (r *shadowAgentRepository) ListFindings(
 	if err := fillShadowFoundBy(db, orgID, rows); err != nil {
 		return nil, 0, err
 	}
+	if err := fillShadowLinkedAgents(db, orgID, rows); err != nil {
+		return nil, 0, err
+	}
 	return rows, int(total), nil
 }
 
@@ -1774,7 +1781,48 @@ func (r *shadowAgentRepository) GetFinding(ctx context.Context, orgID, id uuid.U
 	if err := fillShadowFoundBy(db, orgID, rows); err != nil {
 		return nil, err
 	}
+	if err := fillShadowLinkedAgents(db, orgID, rows); err != nil {
+		return nil, err
+	}
 	return &rows[0], nil
+}
+
+// fillShadowLinkedAgents sets the project and name of the agent each
+// onboarded row is linked to.
+func fillShadowLinkedAgents(db *gorm.DB, orgID uuid.UUID, rows []ShadowFindingRow) error {
+	seen := map[uuid.UUID]bool{}
+	ids := []uuid.UUID{}
+	for _, row := range rows {
+		if row.LinkedAgentID != nil && !seen[*row.LinkedAgentID] {
+			seen[*row.LinkedAgentID] = true
+			ids = append(ids, *row.LinkedAgentID)
+		}
+	}
+	type linked struct {
+		ID      uuid.UUID `gorm:"column:id"`
+		Name    string    `gorm:"column:name"`
+		Project string    `gorm:"column:project_name"`
+	}
+	byID := make(map[uuid.UUID]linked, len(ids))
+	for _, chunk := range dbx.Chunks(ids) {
+		var found []linked
+		if err := db.Table("agents a").Joins("JOIN projects p ON p.org_id = a.org_id AND p.id = a.project_id").
+			Select("a.id, a.name, p.name AS project_name").
+			Where("a.org_id = ? AND a.id IN ?", orgID, chunk).Find(&found).Error; err != nil {
+			return fmt.Errorf("reading the agents the findings are onboarded as: %w", err)
+		}
+		for _, a := range found {
+			byID[a.ID] = a
+		}
+	}
+	for i := range rows {
+		if rows[i].LinkedAgentID == nil {
+			continue
+		}
+		a := byID[*rows[i].LinkedAgentID]
+		rows[i].LinkedProject, rows[i].LinkedAgent = a.Project, a.Name
+	}
+	return nil
 }
 
 // fillShadowFoundBy sets each row's FoundBy: every connection whose finding
@@ -1907,7 +1955,14 @@ func (r *shadowAgentRepository) OnboardFinding(
 }
 
 func (r *shadowAgentRepository) UnlinkAgent(ctx context.Context, orgID, agentID uuid.UUID) (int64, error) {
-	res := r.db.WithContext(ctx).Model(&models.ShadowFinding{}).
+	return unlinkShadowAgent(r.db.WithContext(ctx), orgID, agentID)
+}
+
+// unlinkShadowAgent removes the onboarding link of every finding of the org
+// linked to agentID. Deleting an agent runs it in the same transaction, since
+// the link's foreign key refuses to delete an agent a finding is linked to.
+func unlinkShadowAgent(tx *gorm.DB, orgID, agentID uuid.UUID) (int64, error) {
+	res := tx.Model(&models.ShadowFinding{}).
 		Where("org_id = ? AND linked_agent_id = ?", orgID, agentID).
 		Updates(map[string]any{
 			"linked_agent_id": nil, "onboarded_at": nil, "onboarded_by": nil, "updated_at": dbx.Now(),

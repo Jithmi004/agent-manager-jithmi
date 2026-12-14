@@ -64,9 +64,13 @@ type AppParams struct {
 	// LLMProviderController serves the LLM providers.
 	LLMProviderController controllers.LLMProviderController
 	// MCPServerController serves the MCP servers.
-	MCPServerController    controllers.MCPServerController
+	MCPServerController controllers.MCPServerController
+	// ShadowAgentController serves shadow agent discovery.
+	ShadowAgentController  controllers.ShadowAgentController
 	AgentThunderReconciler services.AgentThunderReconcilerService
 	SecretJobWorker        services.SecretJobWorker
+	// ShadowAgentScanner runs the cloud platform scans an org admin queued.
+	ShadowAgentScanner services.ShadowAgentScanner
 
 	// Services
 	InfraResourceManager     services.InfraResourceManager

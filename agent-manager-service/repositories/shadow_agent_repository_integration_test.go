@@ -34,6 +34,7 @@ import (
 
 	"github.com/wso2/agent-manager/agent-manager-service/db"
 	"github.com/wso2/agent-manager/agent-manager-service/models"
+	"github.com/wso2/agent-manager/agent-manager-service/pkg/dberr"
 	"github.com/wso2/agent-manager/agent-manager-service/pkg/dbx"
 	"github.com/wso2/agent-manager/agent-manager-service/utils"
 )
@@ -1556,6 +1557,48 @@ func TestShadowUnlinkAgent(t *testing.T) {
 	n, err = repo.UnlinkAgent(ctx, ou, ensureAgent(t, ou.String(), "default", "my-agent"))
 	require.NoError(t, err)
 	assert.Zero(t, n, "unlinking again changes nothing")
+}
+
+// An onboarded finding shows the project and name of its agent. Deleting the
+// agent unlinks the finding in the same transaction: the link's foreign key
+// refuses to delete an agent a finding is still linked to.
+func TestShadowDeletingAnAgentUnlinksItsFindings(t *testing.T) {
+	ctx := context.Background()
+	repo := NewShadowAgentRepository(db.GetDB(), testSecrets(t))
+	ou := uuid.MustParse(newOrg(t))
+	c := newShadowConnection(t, repo, ou, "OpenAI")
+	t0 := time.Now().UTC().Truncate(time.Microsecond)
+	in := ShadowConnectionApply{OrgID: ou, ConnectionID: c.ID, ScanID: newShadowScan(t, repo, ou), ScanStartedAt: t0, Complete: true}
+	in.Findings = append(in.Findings, agentInput("asst_hr", "HR helper", t0))
+	_, err := repo.ApplyConnectionResult(ctx, in)
+	require.NoError(t, err)
+	rows, _, err := repo.ListFindings(ctx, ou, ShadowFindingFilter{Limit: 10})
+	require.NoError(t, err)
+	require.Len(t, rows, 1)
+	assert.Empty(t, rows[0].LinkedAgent, "not onboarded yet")
+	findingID := rows[0].ID
+
+	agentID := ensureAgent(t, ou.String(), "default", "hr-helper")
+	require.NoError(t, repo.OnboardFinding(ctx, ou, findingID, agentID, "user-1", t0))
+	got, err := repo.GetFinding(ctx, ou, findingID)
+	require.NoError(t, err)
+	assert.Equal(t, "default", got.LinkedProject)
+	assert.Equal(t, "hr-helper", got.LinkedAgent)
+	rows, _, err = repo.ListFindings(ctx, ou, ShadowFindingFilter{Limit: 10})
+	require.NoError(t, err)
+	require.Len(t, rows, 1)
+	assert.Equal(t, "hr-helper", rows[0].LinkedAgent, "the list shows it too")
+
+	err = db.GetDB().Exec("DELETE FROM agents WHERE org_id = ? AND id = ?", ou, agentID).Error
+	assert.True(t, dberr.IsForeignKeyViolation(err), "a linked agent cannot be deleted on its own: %v", err)
+
+	require.NoError(t, NewPlatformRepo(db.GetDB()).DeleteAgent(ctx, ou.String(), "default", "hr-helper"))
+	got, err = repo.GetFinding(ctx, ou, findingID)
+	require.NoError(t, err)
+	assert.Nil(t, got.LinkedAgentID, "unlinked")
+	assert.Nil(t, got.OnboardedAt)
+	assert.Nil(t, got.OnboardedBy)
+	assert.Empty(t, got.LinkedAgent)
 }
 
 // uploadedScan is a finished scan of one connection made from an inventory
