@@ -17,6 +17,9 @@
 package config
 
 import (
+	"encoding/json"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -277,5 +280,35 @@ func TestOrganizationTokenURL(t *testing.T) {
 				t.Errorf("OrganizationTokenURL() = %q, want %q", got, tc.want)
 			}
 		})
+	}
+}
+
+// The pinned version must be the one agent_discovery_scanner_image_release.yaml publishes,
+// or a published build names an image that does not exist.
+func TestShadowRunnerVersionMatchesReleaseConfig(t *testing.T) {
+	data, err := os.ReadFile(filepath.Join("..", "..", ".github", "release-config.json"))
+	if err != nil {
+		t.Fatalf("read release-config.json: %v", err)
+	}
+	var cfg struct {
+		ShadowRunner struct {
+			Version string `json:"version"`
+		} `json:"agent-discovery-scanner"`
+	}
+	if err := json.Unmarshal(data, &cfg); err != nil {
+		t.Fatalf("parse release-config.json: %v", err)
+	}
+	if cfg.ShadowRunner.Version != shadowRunnerVersion {
+		t.Errorf("shadowRunnerVersion = %q, but release-config.json \"agent-discovery-scanner\".version = %q; bump them together",
+			shadowRunnerVersion, cfg.ShadowRunner.Version)
+	}
+}
+
+// Agent Manager v1 (main) publishes the same scanner image with versions 0.x.
+// A version is published once and never rebuilt, so v2's scanner keeps to
+// 2.y.z, where v1 never goes.
+func TestShadowRunnerVersionIsV2(t *testing.T) {
+	if !strings.HasPrefix(shadowRunnerVersion, "2.") {
+		t.Errorf("shadowRunnerVersion = %q; Agent Manager v2's scanner versions are 2.y.z (v1, on main, uses 0.x)", shadowRunnerVersion)
 	}
 }

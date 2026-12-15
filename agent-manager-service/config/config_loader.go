@@ -554,8 +554,11 @@ func validateIdentityProviderAudience(issuer, idpAudience, keyManagerAudience st
 const shadowRunnerRepository = "ghcr.io/wso2/amp-agent-discovery-scanner"
 
 // shadowRunnerVersion is the scan command's own version, "agent-discovery-scanner"
-// in main's .github/release-config.json, which publishes the image.
-const shadowRunnerVersion = "0.1.1"
+// in .github/release-config.json, which
+// agent_discovery_scanner_image_release.yaml publishes. Agent Manager v2's
+// scanner versions are 2.y.z, so they never clash with v1's (main, 0.x), which
+// publishes the same image.
+const shadowRunnerVersion = "2.0.0"
 
 // publishedVersionPattern matches the versions the workflows push images
 // under: a release (v1.1.0, v1.1.0-rc1), a nightly (0.0.0-dev-20261201), a

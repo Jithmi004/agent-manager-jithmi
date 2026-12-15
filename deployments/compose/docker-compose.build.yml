@@ -10,6 +10,9 @@ services:
       context: ../../agent-manager-service
       additional_contexts:
         console-src: ../../console
+    environment:
+      # Source code scan commands name the scanner image built below.
+      SHADOW_RUNNER_IMAGE: amp-agent-discovery-scanner:dev
   amp-init:
     # Built by amp-api above; never pulled.
     pull_policy: never
@@ -26,3 +29,14 @@ services:
     pull_policy: never
   observability-credential:
     pull_policy: never
+
+  # The source code scan command's image, amp-agent-discovery-scanner:dev, built
+  # from this checkout (`make scanner-image`). The command is run by hand on the
+  # scanned machine, never by Compose: the profile keeps `docker compose up`
+  # from starting it; started anyway, it prints its help and exits.
+  amp-agent-discovery-scanner:
+    build:
+      context: ../../shadow-agent-runner
+    image: amp-agent-discovery-scanner:dev
+    profiles: ["scanner-build"]
+    network_mode: none

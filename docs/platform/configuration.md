@@ -152,7 +152,7 @@ Settings marked **Advanced** are tuning knobs (timeouts, pool sizes, reconcile a
 | Setting | amp.yaml | Default | Description |
 |---|---|---|---|
 | `SHADOW_AGENTS_ALLOW_PRIVATE_ENDPOINTS` | `shadow.agents_allow_private_endpoints` | `false` | Allow platform connections to reach private networks and plain-http endpoints, for a platform behind a private gateway or local development. |
-| `SHADOW_RUNNER_IMAGE` | `shadow.runner_image` | `ghcr.io/wso2/amp-agent-discovery-scanner:0.1.1 on a released or nightly build, none on a source build` | The container image of the source code scan command customers run; a mirror can replace it. Without one, scan commands are off. |
+| `SHADOW_RUNNER_IMAGE` | `shadow.runner_image` | `ghcr.io/wso2/amp-agent-discovery-scanner:2.0.0 on a released or nightly build, none on a source build` | The container image of the source code scan command customers run; a mirror can replace it. Without one, scan commands are off. |
 | `SHADOW_RUNNER_AMP_URL` | `shadow.runner_amp_url` | `SERVER_PUBLIC_URL` | The address the source code scan command publishes its results to, where its container reaches the API elsewhere than SERVER_PUBLIC_URL (local Docker: http://host.docker.internal:9000). |
 | `SHADOW_RUNNER_CLIENT_ID` | `shadow.runner_client_id` | `amp-shadow-scan-client` | The client, in the ThunderID users sign in with (THUNDER_BASE_URL), source code scan tokens are issued to, for direct upload; it holds amp:shadow_agent:publish alone. Direct upload needs users to sign in through that ThunderID; otherwise the results file is uploaded from the console. |
 | `SHADOW_RUNNER_CLIENT_SECRET` | `shadow.runner_client_secret` | `generated` | Its secret. **Secret.** |

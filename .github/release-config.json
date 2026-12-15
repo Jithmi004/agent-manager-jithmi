@@ -10,5 +10,9 @@
       "dir": "agent-manager-service/cmd/amp-observability",
       "context": "./agent-manager-service"
     }
-  ]
+  ],
+
+  "agent-discovery-scanner": {
+    "version": "2.0.0"
+  }
 }

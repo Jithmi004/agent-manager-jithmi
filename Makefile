@@ -1,4 +1,4 @@
-.PHONY: help amp-release-dry-run tools setup setup-colima up-core down-core reset-core smoke smoke-core smoke-observability observability-store-setup setup-console-local setup-console-local-force up down logs reset dev-up dev-down dev-restart dev-rebuild dev-logs thunder-restart thunder-reset teardown db-connect service-logs service-shell console-logs console stop-console gen-instrumentation-contract check-contract-drift e2e-test security-test security-test-static security-test-live
+.PHONY: help amp-release-dry-run tools scanner-image setup setup-colima up-core down-core reset-core smoke smoke-core smoke-observability observability-store-setup setup-console-local setup-console-local-force up down logs reset dev-up dev-down dev-restart dev-rebuild dev-logs thunder-restart thunder-reset teardown db-connect service-logs service-shell console-logs console stop-console gen-instrumentation-contract check-contract-drift e2e-test security-test security-test-static security-test-live
 
 # Default target
 help:
@@ -93,9 +93,16 @@ setup: tools
 	@echo ""
 	@echo "Run 'make dev-down' to stop the stack and the console"
 
+# The source code scan command's image (amp-agent-discovery-scanner:dev), built
+# from this checkout. A failed build does not stop the stack: scan commands
+# would then name an image that is not built.
+scanner-image:
+	@$(COMPOSE) build amp-agent-discovery-scanner || echo "WARNING: could not build the amp-agent-discovery-scanner:dev image; source code scan commands will name an image that is not built." >&2
+
 # Full stack from images
 up:
 	@echo "🚀 Building images and starting AMP..."
+	@$(MAKE) scanner-image
 	@$(COMPOSE) up -d --build --wait --remove-orphans
 	@echo "✅ AMP is running"
 	@echo "   Console: http://localhost:9000 (sign in as admin / admin, unless amp.admin_password is set in amp.yaml)"
@@ -112,6 +119,7 @@ reset:
 
 up-core:
 	@echo "🚀 Building the amp-core image and starting AMP core (no AI Gateway)..."
+	@$(MAKE) scanner-image
 	@$(CORE_COMPOSE) up -d --build --wait --remove-orphans
 	@echo "✅ AMP core is running"
 	@echo "   Console: http://localhost:9000 (sign in as admin / admin, unless amp.admin_password is set in amp.yaml)"
@@ -173,6 +181,7 @@ setup-console-local-force:
 # running a stale toolchain. Cached layers keep the no-change case near-free.
 dev-up:
 	@echo "🚀 Starting Agent Manager (dev)..."
+	@$(MAKE) scanner-image
 	@$(DEV_COMPOSE) up -d --build --wait --remove-orphans
 	@$(MAKE) console BACKGROUND=true
 	@echo "✅ Platform is running!"

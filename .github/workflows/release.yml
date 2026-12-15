@@ -523,12 +523,30 @@ jobs:
           VERSION: ${{ inputs.target_version }}
         shell: bash
 
+  # The scan runner has its own version and always goes to the public registry
+  # (see agent_discovery_scanner_image_release.yaml). This makes sure the version the
+  # release pins exists; a version published before is left as it is.
+  release-agent-discovery-scanner:
+    name: Agent Discovery Scanner Image
+    needs: [prepare-release]
+    permissions:
+      contents: read
+      packages: write
+    # It pushes only from wso2/agent-manager, whose registry secrets are for
+    # ghcr.io; a repository that publishes elsewhere only checks the version.
+    uses: ./.github/workflows/agent_discovery_scanner_image_release.yaml
+    with:
+      branch: amp/v${{ inputs.target_version }}
+    secrets:
+      REGISTRY_USERNAME: ${{ secrets.REGISTRY_USERNAME }}
+      REGISTRY_PASSWORD: ${{ secrets.REGISTRY_PASSWORD }}
+
   create-release:
     name: Create Release
     # E2E is intentionally NOT a dependency here: it runs in parallel and reports
     # red/green for the same run, but it does not gate the release. The two
-    # smoke jobs do.
-    needs: [prepare-release, build-images, smoke, helm-smoke]
+    # smoke jobs do, and so does the scanner image the release pins.
+    needs: [prepare-release, build-images, smoke, helm-smoke, release-agent-discovery-scanner]
     runs-on: ${{ github.repository_owner == 'wso2' && format('codebuild-wso2_agent-manager-{0}-{1}', github.run_id, github.run_attempt) || 'ubuntu-24.04' }}
     permissions:
       contents: write

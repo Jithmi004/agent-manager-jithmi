@@ -80,8 +80,9 @@ shadow:
   # A source code scan command runs in Docker on this machine, where
   # localhost is its own container: it publishes to the API through the host.
   runner_amp_url: http://host.docker.internal:9000
-  # The stack is built from source, which has no default scanner image.
-  runner_image: ghcr.io/wso2/amp-agent-discovery-scanner:0.1.1
+  # runner_image is unset: a released stack names the scanner its version
+  # pins, and `make up` builds one from source and sets SHADOW_RUNNER_IMAGE
+  # (docker-compose.build.yml).
 
 log:
   level: INFO
