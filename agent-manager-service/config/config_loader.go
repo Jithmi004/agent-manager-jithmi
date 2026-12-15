@@ -346,6 +346,10 @@ func loadSettings(strict bool) {
 		DeliveryRetentionDays:    int(r.readOptionalInt64("EVENTS_DELIVERY_RETENTION_DAYS", 14)),
 	}
 	config.ShadowAgentsAllowPrivateEndpoints = r.readOptionalBool("SHADOW_AGENTS_ALLOW_PRIVATE_ENDPOINTS", false)
+	config.ShadowRunner = ShadowRunnerConfig{
+		Image:  shadowRunnerImage(r.readOptionalString("SHADOW_RUNNER_IMAGE", "")),
+		AMPURL: strings.TrimSpace(r.readOptionalString("SHADOW_RUNNER_AMP_URL", "")),
+	}
 	if config.Events.Mode == "" {
 		config.Events.Mode = EventsModeOff
 		if config.Events.NATSURL != "" {
@@ -369,6 +373,7 @@ func loadSettings(strict bool) {
 
 	validateOAuthAuthorizationServers(config, r)
 	validateServerPublicURL(config, r)
+	validateShadowRunnerAMPURL(config, r)
 	validatePublicURL("INTERNAL_SERVER_PUBLIC_URL", config.InternalServerPublicURL, r)
 	validateGrowthAnalyticsConfig(config)
 	validateDatabaseConfig(config, r)
@@ -536,6 +541,43 @@ func validateIdentityProviderAudience(issuer, idpAudience, keyManagerAudience st
 		r.errors = append(r.errors, fmt.Errorf(
 			"IDP_AUDIENCE and KEY_MANAGER_AUDIENCE name no audience for IDP_ISSUER (%q): give at least one", issuer,
 		))
+	}
+}
+
+// shadowRunnerRepository is where the scan command's image is published.
+const shadowRunnerRepository = "ghcr.io/wso2/amp-agent-discovery-scanner"
+
+// shadowRunnerVersion is the scan command's own version, "agent-discovery-scanner"
+// in main's .github/release-config.json, which publishes the image.
+const shadowRunnerVersion = "0.1.1"
+
+// shadowRunnerImage trims SHADOW_RUNNER_IMAGE. When nothing is left it is
+// the published image of the runner version this code pins.
+func shadowRunnerImage(v string) string {
+	if v = strings.TrimSpace(v); v != "" {
+		return v
+	}
+	return shadowRunnerRepository + ":" + shadowRunnerVersion
+}
+
+// validateShadowRunnerAMPURL checks SHADOW_RUNNER_AMP_URL, the address a
+// scan command publishes its results to, the way validateServerPublicURL
+// checks SERVER_PUBLIC_URL. An empty value is not checked.
+func validateShadowRunnerAMPURL(cfg *Config, r *configReader) {
+	ampURL := cfg.ShadowRunner.AMPURL
+	if ampURL == "" {
+		return
+	}
+	u, err := url.Parse(ampURL)
+	if err != nil {
+		r.errors = append(r.errors, fmt.Errorf("SHADOW_RUNNER_AMP_URL %q is not a valid URL: %w", ampURL, err))
+		return
+	}
+	if u.Scheme != "http" && u.Scheme != "https" {
+		r.errors = append(r.errors, fmt.Errorf("SHADOW_RUNNER_AMP_URL %q must use http or https scheme", ampURL))
+	}
+	if u.Host == "" {
+		r.errors = append(r.errors, fmt.Errorf("SHADOW_RUNNER_AMP_URL %q must have a non-empty host", ampURL))
 	}
 }
 

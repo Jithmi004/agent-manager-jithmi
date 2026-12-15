@@ -71,6 +71,9 @@ type AppParams struct {
 	SecretJobWorker        services.SecretJobWorker
 	// ShadowAgentScanner runs the cloud platform scans an org admin queued.
 	ShadowAgentScanner services.ShadowAgentScanner
+	// ShadowScanTokens verifies the scan tokens source code scan commands
+	// publish their results with.
+	ShadowScanTokens services.ShadowScanTokenSigner
 
 	// Services
 	InfraResourceManager     services.InfraResourceManager

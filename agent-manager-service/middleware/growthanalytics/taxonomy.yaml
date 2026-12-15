@@ -1168,7 +1168,7 @@ features:
 
   - code: "amp.discovery.run-shadow-scan"
     name: "Shadow Agent Scan"
-    description: "Start a platform scan, upload an inventory file, or cancel, delete, or clear scans."
+    description: "Start a platform scan, generate a source code scan command, upload a scan's results or an inventory file, or cancel, delete, or clear scans."
     category: "discovery"
     tier: "core"
     status: "beta"
@@ -1181,7 +1181,7 @@ features:
       dimensions:
         - name: "action"
           type: "enum"
-          values: ["started-shadow-scan", "uploaded-shadow-inventory", "cancelled-shadow-scan", "deleted-shadow-scan", "cleared-shadow-scans"]
+          values: ["started-shadow-scan", "generated-shadow-scan-command", "uploaded-shadow-scan-results", "uploaded-shadow-inventory", "cancelled-shadow-scan", "deleted-shadow-scan", "cleared-shadow-scans"]
           required: true
       aggregations:
         - type: "count"

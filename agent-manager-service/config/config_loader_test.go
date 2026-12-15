@@ -811,3 +811,80 @@ func TestLoadEnvs_DatabaseDriver(t *testing.T) {
 		}
 	})
 }
+
+func TestValidateShadowRunnerAMPURL(t *testing.T) {
+	tests := []struct {
+		name        string
+		url         string
+		wantErrors  int
+		errContains string
+	}{
+		{name: "empty is not checked", url: "", wantErrors: 0},
+		{name: "valid https URL", url: "https://amp.example.com", wantErrors: 0},
+		{name: "valid http URL with port", url: "http://localhost:9000", wantErrors: 0},
+		{
+			name:        "non-http(s) scheme rejected",
+			url:         "ftp://amp.example.com",
+			wantErrors:  1,
+			errContains: "SHADOW_RUNNER_AMP_URL \"ftp://amp.example.com\" must use http or https",
+		},
+		{
+			name:        "missing host rejected",
+			url:         "https://",
+			wantErrors:  1,
+			errContains: "must have a non-empty host",
+		},
+		{
+			name:        "bare string rejected",
+			url:         "not-a-url",
+			wantErrors:  2,
+			errContains: "SHADOW_RUNNER_AMP_URL",
+		},
+		{
+			name:        "unparsable URL rejected",
+			url:         "http://[::1",
+			wantErrors:  1,
+			errContains: "is not a valid URL",
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			cfg := &Config{ShadowRunner: ShadowRunnerConfig{AMPURL: tc.url}}
+			r := &configReader{}
+			validateShadowRunnerAMPURL(cfg, r)
+
+			if len(r.errors) != tc.wantErrors {
+				t.Fatalf("expected %d errors, got %d: %v", tc.wantErrors, len(r.errors), r.errors)
+			}
+			if tc.errContains != "" {
+				found := false
+				for _, e := range r.errors {
+					if strings.Contains(e.Error(), tc.errContains) {
+						found = true
+						break
+					}
+				}
+				if !found {
+					t.Errorf("expected an error containing %q, got %v", tc.errContains, r.errors)
+				}
+			}
+		})
+	}
+}
+
+// SHADOW_RUNNER_IMAGE wins, trimmed; unset or blank, scan commands run the
+// pinned scanner image.
+func TestShadowRunnerImage(t *testing.T) {
+	pinned := "ghcr.io/wso2/amp-agent-discovery-scanner:" + shadowRunnerVersion
+	for env, want := range map[string]string{
+		" registry.example/r:1 ":          "registry.example/r:1",
+		"amp-agent-discovery-scanner:dev": "amp-agent-discovery-scanner:dev",
+		"":                                pinned,
+		"   ":                             pinned,
+	} {
+		if got := shadowRunnerImage(env); got != want {
+			t.Errorf("shadowRunnerImage(%q) = %q, want %q", env, got, want)
+		}
+	}
+}

@@ -17,6 +17,8 @@
 package controllers
 
 import (
+	"bytes"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -32,6 +34,7 @@ import (
 
 	"github.com/wso2/agent-manager/agent-manager-service/audit"
 	"github.com/wso2/agent-manager/agent-manager-service/middleware"
+	"github.com/wso2/agent-manager/agent-manager-service/middleware/jwtassertion"
 	"github.com/wso2/agent-manager/agent-manager-service/models"
 	"github.com/wso2/agent-manager/agent-manager-service/pkg/apiv1"
 	"github.com/wso2/agent-manager/agent-manager-service/pkg/httpx"
@@ -60,10 +63,17 @@ type ShadowAgentController interface {
 	UpdateConnection(w http.ResponseWriter, r *http.Request)
 	DeleteConnection(w http.ResponseWriter, r *http.Request)
 	TestConnection(w http.ResponseWriter, r *http.Request)
+	CreateRunnerScan(w http.ResponseWriter, r *http.Request)
 	// GetInventoryTemplate downloads a Bring your own inventory file
 	// template; UploadInventory saves an inventory file's agents.
 	GetInventoryTemplate(w http.ResponseWriter, r *http.Request)
 	UploadInventory(w http.ResponseWriter, r *http.Request)
+	// PublishScanResults is the scan publisher endpoint a source code scan
+	// command calls with its scan token.
+	PublishScanResults(w http.ResponseWriter, r *http.Request)
+	// UploadScanResults is the same publish, uploaded from the console by a
+	// signed-in user.
+	UploadScanResults(w http.ResponseWriter, r *http.Request)
 	CancelScan(w http.ResponseWriter, r *http.Request)
 	ListScans(w http.ResponseWriter, r *http.Request)
 	CreateScan(w http.ResponseWriter, r *http.Request)
@@ -316,6 +326,36 @@ func (c *shadowAgentController) TestConnection(w http.ResponseWriter, r *http.Re
 	httpx.WriteSuccessResponse(w, http.StatusOK, toShadowConnectionTest(*res))
 }
 
+// CreateRunnerScan creates a pending source code scan and, with direct upload,
+// its scan token. The response can carry the token, so it is never cached.
+func (c *shadowAgentController) CreateRunnerScan(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	id, ok := shadowConnectionID(w, r)
+	if !ok {
+		return
+	}
+	var req apiv1.ShadowRunnerScanRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		httpx.WriteErrorResponse(w, http.StatusBadRequest, "Invalid request body")
+		return
+	}
+	opts := models.ShadowScanOptions{AIReview: req.AiReview, DirectUpload: req.GetDirectUpload()}
+	res, err := c.svc.CreateRunnerScan(r.Context(), middleware.OUIDFromRequest(r), id, opts)
+	if err != nil {
+		writeShadowError(w, r, err, "Failed to create the scan command")
+		return
+	}
+	resp := apiv1.ShadowRunnerScanResponse{
+		ScanId: res.ScanID.String(),
+		AmpUrl: res.AMPURL,
+		Image:  res.Image,
+	}
+	if res.Token != "" {
+		resp.Token, resp.ExpiresAt = &res.Token, &res.ExpiresAt
+	}
+	httpx.WriteSuccessResponse(w, http.StatusCreated, resp)
+}
+
 // maxShadowInventoryRequestBytes bounds an inventory file upload: the file
 // and the multipart framing around it.
 const maxShadowInventoryRequestBytes = sa.MaxInventoryFileBytes + 64<<10
@@ -407,6 +447,82 @@ func (c *shadowAgentController) UploadInventory(w http.ResponseWriter, r *http.R
 // shadowUploadDeadlinesUnsupported warns once that the response writer
 // cannot set deadlines.
 var shadowUploadDeadlinesUnsupported sync.Once
+
+// maxShadowPublishBodyBytes bounds a source code scan publish: up to 1000
+// agents with their evidence and two lists of up to 5000 repositories.
+const maxShadowPublishBodyBytes = 8 << 20
+
+// PublishScanResults handles POST /shadow-agent-publisher/scans/{scanId}/results.
+func (c *shadowAgentController) PublishScanResults(w http.ResponseWriter, r *http.Request) {
+	extendShadowUploadDeadlines(w, r)
+	id, req, sum, ok := decodeShadowScanResults(w, r)
+	if !ok {
+		return
+	}
+	// The organization comes only from the scan token, never from the
+	// request: jwtassertion.ShadowPublisherAuthMiddleware admitted the caller
+	// because its token is a scan token, issued for that organization.
+	res, err := c.svc.PublishRunnerScan(r.Context(), jwtassertion.ShadowPublisherOrg(r.Context()), id, req, sum[:])
+	if err != nil {
+		writeShadowError(w, r, err, "Failed to save the scan results")
+		return
+	}
+	httpx.WriteSuccessResponse(w, http.StatusOK, res)
+}
+
+// UploadScanResults handles POST /shadow-agents/scans/{scanId}/results:
+// the results object of a scan command's results file, uploaded from the
+// console. The body and its checks are those of PublishScanResults.
+func (c *shadowAgentController) UploadScanResults(w http.ResponseWriter, r *http.Request) {
+	extendShadowUploadDeadlines(w, r)
+	id, req, _, ok := decodeShadowScanResults(w, r)
+	if !ok {
+		return
+	}
+	res, err := c.svc.UploadRunnerScanResults(r.Context(), middleware.OUIDFromRequest(r), id, req)
+	if err != nil {
+		writeShadowError(w, r, err, "Failed to save the scan results")
+		return
+	}
+	httpx.WriteSuccessResponse(w, http.StatusOK, res)
+}
+
+// decodeShadowScanResults reads the scan ID, the scan results and the
+// SHA-256 of the raw body, and writes the error response when either is
+// invalid. The hash tells a scan command's repeat of a publish from another
+// publish.
+func decodeShadowScanResults(
+	w http.ResponseWriter, r *http.Request,
+) (uuid.UUID, *models.PublishShadowScanRequest, [sha256.Size]byte, bool) {
+	var sum [sha256.Size]byte
+	id, err := uuid.Parse(r.PathValue(PathParamShadowScanID))
+	if err != nil {
+		httpx.WriteErrorResponse(w, http.StatusNotFound, "Scan not found")
+		return uuid.Nil, nil, sum, false
+	}
+	// Unknown fields are ignored, so a newer scan command that sends one more
+	// field does not lose a long scan.
+	var req models.PublishShadowScanRequest
+	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxShadowPublishBodyBytes))
+	if err == nil {
+		dec := json.NewDecoder(bytes.NewReader(body))
+		err = dec.Decode(&req)
+		if err == nil && dec.More() {
+			err = errors.New("unexpected data after the request body")
+		}
+	}
+	if err != nil {
+		var tooLarge *http.MaxBytesError
+		if errors.As(err, &tooLarge) {
+			httpx.WriteErrorResponse(w, http.StatusRequestEntityTooLarge, "Request body is too large")
+			return uuid.Nil, nil, sum, false
+		}
+		logger.GetLogger(r.Context()).Warn("Failed to parse scan results", "scanId", id, "error", err)
+		httpx.WriteErrorResponse(w, http.StatusBadRequest, "Invalid request body")
+		return uuid.Nil, nil, sum, false
+	}
+	return id, &req, sha256.Sum256(body), true
+}
 
 // extendShadowUploadDeadlines gives an inventory upload, or a source code
 // scan publish or results upload, longer than the server's read and write

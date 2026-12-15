@@ -64,6 +64,8 @@ func TestDomainActionsMatchRouteDerivedActions(t *testing.T) {
 		{"POST /shadow-agents/connections", []rbac.Permission{rbac.ShadowAgentCreate}, ActionShadowConnectionCreate},
 		{"PUT /shadow-agents/connections/{connectionId}", []rbac.Permission{rbac.ShadowAgentUpdate}, ActionShadowConnectionUpdate},
 		{"DELETE /shadow-agents/connections/{connectionId}", []rbac.Permission{rbac.ShadowAgentDelete}, ActionShadowConnectionDelete},
+		{"POST /shadow-agents/connections/{connectionId}/runner-scans", []rbac.Permission{rbac.ShadowAgentCreate}, ActionShadowScanTokenIssue},
+		{"POST /shadow-agents/scans/{scanId}/results", []rbac.Permission{rbac.ShadowAgentCreate}, ActionShadowScanPublish},
 		{"POST /shadow-agents/connections/{connectionId}/inventory", []rbac.Permission{rbac.ShadowAgentCreate}, ActionShadowInventoryUpload},
 		{"POST /shadow-agents/scans", []rbac.Permission{rbac.ShadowAgentCreate}, ActionShadowScanCreate},
 		{"POST /shadow-agents/findings/{findingId}/onboarding", []rbac.Permission{rbac.ShadowAgentUpdate}, ActionShadowFindingOnboard},

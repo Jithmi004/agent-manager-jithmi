@@ -87,6 +87,13 @@ const (
 	ActionShadowFindingOnboard   Action = "shadow-finding:onboard"
 	ActionShadowFindingDelete    Action = "shadow-finding:delete"
 	ActionShadowFindingClear     Action = "shadow-finding:clear"
+	// A source code scan command: a pending scan and the organization-scoped
+	// scan token (amp:shadow_agent:publish) the command publishes with.
+	ActionShadowScanTokenIssue Action = "shadow-scan-token:issue"
+	// ActionShadowScanPublish is a source code scan command publishing the
+	// code agents it found, with its scan token, or a signed-in user
+	// uploading its results file from the console.
+	ActionShadowScanPublish Action = "shadow-scan:publish"
 	// ActionShadowInventoryUpload is a signed-in user uploading a Bring your
 	// own inventory file: a finished scan of the connection whose agents
 	// replace the ones it listed before.
@@ -302,6 +309,27 @@ func init() {
 	RegisterDetailSchema(ActionShadowFindingDelete, nil)
 	Register(ActionShadowFindingClear, ClassConfig, SeverityNotice)
 	RegisterDetailSchema(ActionShadowFindingClear, nil)
+	// A scan token is recorded by the connection it scans and the scan it
+	// publishes to; the token never reaches the record.
+	registerCredential(ActionShadowScanTokenIssue, map[string]FieldKind{
+		"provider": KindEnum,
+		"scanId":   KindIdentifier,
+		"aiReview": KindFlag,
+	})
+	// A scan command publishing with its scan token, or a signed-in user
+	// uploading its results file. With a scan token no RBAC user is behind
+	// it, so this record is the only account of which scan changed the
+	// organization's agents. Agents and repositories are counted, never
+	// named.
+	Register(ActionShadowScanPublish, ClassConfig, SeverityNotice)
+	RegisterDetailSchema(ActionShadowScanPublish, map[string]FieldKind{
+		"provider":            KindEnum,
+		"scanId":              KindIdentifier,
+		"agents":              KindCount,
+		"scannedRepositories": KindCount,
+		"failedRepositories":  KindCount,
+		"complete":            KindFlag,
+	})
 	// An inventory file upload changes the organization's agents. The file's
 	// name and contents never reach the record: its format and counts do.
 	Register(ActionShadowInventoryUpload, ClassConfig, SeverityNotice)

@@ -142,6 +142,28 @@ type Config struct {
 	// it on only where a platform is reached through a private gateway or
 	// proxy, or for local development.
 	ShadowAgentsAllowPrivateEndpoints bool
+	// ShadowRunner configures the source code scan command of Shadow Agent
+	// Discovery.
+	ShadowRunner ShadowRunnerConfig
+}
+
+// ShadowRunnerConfig controls the source code scan command of Shadow Agent
+// Discovery, which a customer runs on their own machine for a GitHub
+// connection. The command publishes its results to SERVER_PUBLIC_URL with a
+// scan token this service signs for one organization and one hour. Without
+// SERVER_PUBLIC_URL or an image, creating a scan command is refused (503); the
+// rest of the service is unaffected.
+type ShadowRunnerConfig struct {
+	// Image is the scan command's container image (SHADOW_RUNNER_IMAGE).
+	// Unset, it is ghcr.io/wso2/amp-agent-discovery-scanner tagged with the
+	// runner version this code pins.
+	Image string
+	// AMPURL is the Agent Manager address the scan command publishes its
+	// results to (SHADOW_RUNNER_AMP_URL). Empty uses SERVER_PUBLIC_URL. Set
+	// it only where the command's container reaches this service at another
+	// address, such as local development, where localhost inside the container
+	// is not this machine (http://host.docker.internal:9000).
+	AMPURL string
 }
 
 // Event bus modes.

@@ -15,7 +15,7 @@ Coverage comes from two tiers:
 | Coverage | A middleware installed once in `middleware.RouteRegistrar`, and `addTool` on the MCP surface | Every registered route and tool: actor, org, action, outcome, source. Cannot be forgotten for a new endpoint. |
 | Semantic | Explicit `audit.Record` / `audit.Begin` calls | The domain effect: which entity, which permissions were granted, which environment. |
 
-Four surfaces are covered, and the `surface` field on every record says which one produced it:
+Five surfaces are covered, and the `surface` field on every record says which one produced it:
 
 | Surface | What it covers | Actor |
 |---|---|---|
@@ -23,6 +23,7 @@ Four surfaces are covered, and the `surface` field on every record says which on
 | `mcp` | MCP tool invocations | The token subject; `details.tool` names the tool |
 | `internal` | The gateway-facing internal server (no JWT, `api-key` header) | The gateway |
 | `system` | Reconcilers and schedulers, plus startup posture | `system:<component>`, with `onBehalfOf` when a user requested the work earlier |
+| `publisher` | A source code scan command publishing its results with a scan token | Service `agent-manager-service/shadow-scan`, the scan token's issuer |
 
 When a semantic event describes a successful request, the coverage tier stands down so the trail carries one record rather than two. On failure the coverage record is always kept — a request rejected before it reached the service emits nothing semantic, and that rejection is exactly what must not go unrecorded.
 
@@ -101,7 +102,7 @@ Every record carries these fields where they apply; empty fields are omitted.
 | `actorDisplay` | Reserved for a human-readable name. No emit site populates it today, so records carry the id alone. |
 | `onBehalfOf` | Delegation — a reconciler applying what a user asked for earlier. Also a user id. |
 | `authMethod` | How the caller authenticated, e.g. `jwt-bearer`. |
-| `surface` | Entry point: `api` · `mcp` · `internal` · `system`. |
+| `surface` | Entry point: `api` · `mcp` · `internal` · `system` · `publisher`. |
 | `sourceIp` | The leftmost `X-Forwarded-For` hop, falling back to `X-Real-IP` and then the peer address (`utils.ClientIP`). |
 | `userAgent` | Distinguishes the console from `amctl` from a script. |
 | `correlationId` | Ties the record to the request logs; matches the `x-correlation-id` response header. |
@@ -341,6 +342,8 @@ The operations below emit a record describing what actually changed, not just th
 | Agent lifecycle | `agent:delete`, `project:delete` | Fail-closed |
 | Event destinations | `event-destination:create` / `:update` / `:delete` / `:rotate-secret` | Fail-closed |
 | Shadow agent discovery | `shadow-connection:create` / `:update` / `:delete` (each holds or removes a platform credential) | Fail-closed |
+| Shadow agent discovery | `shadow-scan-token:issue` (a pending source code scan and the organization-scoped scan token its scan command publishes with, signed by this service; the token is returned once and never recorded) | Fail-closed |
+| Shadow agent discovery | `shadow-scan:publish` (a source code scan command publishing the code agents it found and the repositories it scanned, through the scan publisher endpoint, with its scan token; or a signed-in user uploading its results file from the console, `POST /shadow-agents/scans/{scanId}/results`, with the user as actor; agents and repositories are counted, never named) | Fail-closed |
 | Developer portal webhook secrets | `ai_hub:webhook_secret:create` / `:rotate` / `:delete`, `ai_hub:webhook_secret:version_delete` | Fail-closed |
 | AI Hubs (API portals) | `ai_hub:api_portal:create` / `:update` / `:delete` (each holds or removes a Portal Access Key) | Fail-closed |
 | Event subscriptions | `event-subscription:create` / `:update` / `:delete` (organization, project and agent scope) | Fail-closed |
@@ -413,10 +416,12 @@ Core actions (`audit/actions.go`, `audit/actions_domain.go`, plus the shared key
 | `shadow-finding:delete` | config | 2 notice | — |
 | `shadow-finding:onboard` | config | 2 notice | — |
 | `shadow-inventory:upload` | config | 2 notice | `agents`, `agentsRead`, `format`, `ignoredColumns`, `leftOut`, `provider`, `scanId` |
+| `shadow-scan-token:issue` | credential | 4 critical | `aiReview`, `provider`, `scanId` |
 | `shadow-scan:cancel` | config | 2 notice | — |
 | `shadow-scan:clear` | config | 2 notice | — |
 | `shadow-scan:create` | config | 2 notice | — |
 | `shadow-scan:delete` | config | 2 notice | — |
+| `shadow-scan:publish` | config | 2 notice | `agents`, `complete`, `failedRepositories`, `provider`, `scanId`, `scannedRepositories` |
 | `system:agent-identity-exhausted` | credential | 3 warning | `agentName`, `environment`, `reason` |
 | `system:agent-identity-provisioned` | credential | 2 notice | `agentName`, `clientId`, `environment` |
 | `system:audit-dropped` | system | 4 critical | `droppedTotal`, `sink` |

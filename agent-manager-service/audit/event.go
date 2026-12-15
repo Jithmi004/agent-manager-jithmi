@@ -70,10 +70,11 @@ const (
 type Surface string
 
 const (
-	SurfaceAPI      Surface = "api"
-	SurfaceMCP      Surface = "mcp"
-	SurfaceInternal Surface = "internal"
-	SurfaceSystem   Surface = "system"
+	SurfaceAPI       Surface = "api"
+	SurfaceMCP       Surface = "mcp"
+	SurfaceInternal  Surface = "internal"
+	SurfacePublisher Surface = "publisher"
+	SurfaceSystem    Surface = "system"
 )
 
 // Outcome is the result of the audited operation.

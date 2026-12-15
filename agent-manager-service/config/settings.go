@@ -131,6 +131,8 @@ var Settings = []Setting{
 	{Key: "EVENTS_DELIVERY_MAX_ATTEMPTS", Group: "Events", Default: "6", Description: "Delivery attempts per event."},
 	{Key: "EVENTS_DELIVERY_RETENTION_DAYS", Group: "Events", Default: "14", Description: "How long delivery records are kept."},
 	{Key: "SHADOW_AGENTS_ALLOW_PRIVATE_ENDPOINTS", Group: "Shadow agent discovery", Default: "false", Description: "Allow platform connections to reach private networks and plain-http endpoints, for a platform behind a private gateway or local development."},
+	{Key: "SHADOW_RUNNER_IMAGE", Group: "Shadow agent discovery", Default: "ghcr.io/wso2/amp-agent-discovery-scanner:0.1.1", Description: "The container image of the source code scan command customers run; a mirror can replace it."},
+	{Key: "SHADOW_RUNNER_AMP_URL", Group: "Shadow agent discovery", Default: "SERVER_PUBLIC_URL", Description: "The address the source code scan command publishes its results to, where its container reaches the API elsewhere than SERVER_PUBLIC_URL (local Docker: http://host.docker.internal:9000)."},
 	{Key: "AUDIT_ENABLED", Group: "Audit", Default: "true", Description: "Record audit events."},
 	{Key: "AUDIT_BUFFER_SIZE", Group: "Audit", Default: "4096", Description: "Audit events buffered before writes block."},
 	{Key: "AUDIT_BATCH_SIZE", Group: "Audit", Default: "200", Description: "Audit events written per batch."},

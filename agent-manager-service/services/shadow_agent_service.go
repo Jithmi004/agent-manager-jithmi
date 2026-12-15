@@ -95,6 +95,19 @@ type ShadowAgentService interface {
 	UpdateConnection(ctx context.Context, ouID string, id uuid.UUID, in ShadowConnectionInput) (*ShadowConnectionView, error)
 	DeleteConnection(ctx context.Context, ouID string, id uuid.UUID) error
 	TestConnection(ctx context.Context, ouID string, id uuid.UUID) (*models.ShadowConnectionTestInfo, error)
+	// CreateRunnerScan creates a pending scan of a GitHub connection and,
+	// with opts.DirectUpload, the scan token its scan command publishes with.
+	CreateRunnerScan(ctx context.Context, ouID string, id uuid.UUID, opts models.ShadowScanOptions) (*ShadowRunnerScan, error)
+	// PublishRunnerScan saves the code agents a source code scan command
+	// confirmed, and the repositories it scanned and could not scan, and
+	// finishes its pending scan. bodySHA256 is the SHA-256 of the request
+	// body: a repeat of the publish that finished the scan gets its outcome.
+	PublishRunnerScan(ctx context.Context, ouID string, scanID uuid.UUID,
+		req *models.PublishShadowScanRequest, bodySHA256 []byte) (*models.PublishShadowScanResponse, error)
+	// UploadRunnerScanResults saves a source code scan's results file,
+	// uploaded by a signed-in user, as PublishRunnerScan saves a publish.
+	UploadRunnerScanResults(ctx context.Context, ouID string, scanID uuid.UUID,
+		req *models.PublishShadowScanRequest) (*models.PublishShadowScanResponse, error)
 	// UploadInventory saves the agents of a Bring your own inventory file
 	// (JSON, CSV or Excel) for the connection, as a finished scan of it. The
 	// file is the complete inventory: the connection's agents not in it are
@@ -143,6 +156,10 @@ type shadowAgentService struct {
 	agents     ShadowAgentLookup
 	logger     *slog.Logger
 	now        func() time.Time
+	// runner is what a source code scan command gets: a scan token, the
+	// address it publishes to and its image. A zero value refuses scan
+	// commands.
+	runner ShadowScanRunner
 }
 
 // NewShadowAgentService creates a ShadowAgentService.

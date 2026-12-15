@@ -152,6 +152,8 @@ Settings marked **Advanced** are tuning knobs (timeouts, pool sizes, reconcile a
 | Setting | amp.yaml | Default | Description |
 |---|---|---|---|
 | `SHADOW_AGENTS_ALLOW_PRIVATE_ENDPOINTS` | `shadow.agents_allow_private_endpoints` | `false` | Allow platform connections to reach private networks and plain-http endpoints, for a platform behind a private gateway or local development. |
+| `SHADOW_RUNNER_IMAGE` | `shadow.runner_image` | `ghcr.io/wso2/amp-agent-discovery-scanner:0.1.1` | The container image of the source code scan command customers run; a mirror can replace it. |
+| `SHADOW_RUNNER_AMP_URL` | `shadow.runner_amp_url` | `SERVER_PUBLIC_URL` | The address the source code scan command publishes its results to, where its container reaches the API elsewhere than SERVER_PUBLIC_URL (local Docker: http://host.docker.internal:9000). |
 
 ## Audit
 

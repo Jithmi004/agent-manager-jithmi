@@ -107,6 +107,10 @@ var unguardedRouteAllowlist = map[routeKey]string{
 	{"registerFileAuthRoutes", "Handle", "OPTIONS /auth/login"}: "the CORS preflight for the sign-in route above. ServeMux matches by method, so " +
 		"without its own pattern the browser's preflight would 405 before reaching the CORS middleware.",
 	{"registerHealthCheck", "HandleFunc", "GET /healthz"}: "unauthenticated liveness probe.",
+	{"registerShadowPublisherRoute", "Handle", "POST /api/v1/shadow-agent-publisher/scans/{scanId}/results"}: "the scan publisher: a " +
+		"source code scan command publishes with a scan token this service signed, which the sign-in check never accepts. " +
+		"jwtassertion.ShadowPublisherAuthMiddleware admits only that token (its own issuer, type and audience, the scan publish " +
+		"scope alone) and takes the organization from it; the service also requires the token to be the one issued for the scan.",
 	{"registerTelemetryRoutes", "HandleFuncWithValidation", "POST /telemetry/console-actions"}: "lets an authenticated user report their own console UI activity under their own " +
 		"identity; any permission gating it would have to be granted to every role that can open the console, and the payload is " +
 		"validated against a server-side action allowlist rather than by RBAC.",
