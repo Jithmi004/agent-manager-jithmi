@@ -280,6 +280,38 @@ export const rootRouteMap: AppRoute = {
                         },
                     },
                 },
+                shadowAgentDiscovery: {
+                    path: 'shadow-agent-discovery',
+                    index: true,
+                    children: {
+                        scan: {
+                            path: 'scans/:scanId',
+                            index: true,
+                            children: {},
+                        },
+                        newConnection: {
+                            path: 'platforms/new',
+                            index: true,
+                            children: {},
+                        },
+                        editConnection: {
+                            path: 'platforms/:connectionId/edit',
+                            index: true,
+                            children: {},
+                        },
+                        finding: {
+                            path: 'agents/:findingId',
+                            index: true,
+                            children: {
+                                onboard: {
+                                    path: 'onboard',
+                                    index: true,
+                                    children: {},
+                                },
+                            },
+                        },
+                    },
+                },
                 apiPortals: {
                     path: 'api-portals',
                     index: true,

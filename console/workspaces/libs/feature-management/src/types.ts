@@ -75,6 +75,14 @@ export interface FeatureAccessConfig {
   mcp_server_update: boolean;
   /** Delete a registered MCP server; also needed to release one a module manages. */
   mcp_server_delete: boolean;
+  /** Shadow Agent Discovery: see sources (without secrets), scans and the agents found. */
+  shadow_agent_read: boolean;
+  /** Add a source, start a scan, upload an inventory file. */
+  shadow_agent_create: boolean;
+  /** Edit or test a source, cancel a scan, onboard a found agent. */
+  shadow_agent_update: boolean;
+  /** Delete sources, scans and found agents. */
+  shadow_agent_delete: boolean;
   /** MCP proxies: MCP servers served through the AI Gateway. */
   mcp_proxy_read: boolean;
   mcp_proxy_write: boolean;

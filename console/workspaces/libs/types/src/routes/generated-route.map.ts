@@ -261,6 +261,38 @@ export const generatedRouteMap =  {
             }
           }
         },
+        "shadowAgentDiscovery": {
+          "path": "/org/:orgId/shadow-agent-discovery",
+          "wildPath": "/org/:orgId/shadow-agent-discovery/*",
+          "children": {
+            "scan": {
+              "path": "/org/:orgId/shadow-agent-discovery/scans/:scanId",
+              "wildPath": "/org/:orgId/shadow-agent-discovery/scans/:scanId/*",
+              "children": {}
+            },
+            "newConnection": {
+              "path": "/org/:orgId/shadow-agent-discovery/platforms/new",
+              "wildPath": "/org/:orgId/shadow-agent-discovery/platforms/new/*",
+              "children": {}
+            },
+            "editConnection": {
+              "path": "/org/:orgId/shadow-agent-discovery/platforms/:connectionId/edit",
+              "wildPath": "/org/:orgId/shadow-agent-discovery/platforms/:connectionId/edit/*",
+              "children": {}
+            },
+            "finding": {
+              "path": "/org/:orgId/shadow-agent-discovery/agents/:findingId",
+              "wildPath": "/org/:orgId/shadow-agent-discovery/agents/:findingId/*",
+              "children": {
+                "onboard": {
+                  "path": "/org/:orgId/shadow-agent-discovery/agents/:findingId/onboard",
+                  "wildPath": "/org/:orgId/shadow-agent-discovery/agents/:findingId/onboard/*",
+                  "children": {}
+                }
+              }
+            }
+          }
+        },
         "apiPortals": {
           "path": "/org/:orgId/api-portals",
           "wildPath": "/org/:orgId/api-portals/*",

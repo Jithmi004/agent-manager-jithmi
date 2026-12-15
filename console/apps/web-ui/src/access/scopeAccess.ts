@@ -89,6 +89,11 @@ export const SCOPE_RULES: Record<keyof FeatureAccessConfig, ScopeRule> = {
   mcp_server_create: { anyOf: ['amp:mcp_server:create'] },
   mcp_server_update: { anyOf: ['amp:mcp_server:update'] },
   mcp_server_delete: { anyOf: ['amp:mcp_server:delete'] },
+  // Shadow Agent Discovery: each action has its own scope (Agent Manager Admin only, by default).
+  shadow_agent_read: { anyOf: ['amp:shadow_agent:read'] },
+  shadow_agent_create: { anyOf: ['amp:shadow_agent:create'] },
+  shadow_agent_update: { anyOf: ['amp:shadow_agent:update'] },
+  shadow_agent_delete: { anyOf: ['amp:shadow_agent:delete'] },
   mcp_proxy_read: mcpProxy.read,
   mcp_proxy_write: mcpProxy.write,
   // Subscription plans (the installable AI Hub module). Each action has its own scope, so a role
