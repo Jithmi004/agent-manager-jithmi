@@ -71,9 +71,20 @@ import type {
 import { useAuthHooks } from "@agent-management-platform/auth";
 import { isNotFoundError } from "../../shared/utils";
 import { useApiMutation, useApiQuery } from "../../shared/react-query-notifications";
+import { useRuntimeConfig } from "./runtime-config";
 
 /** How often an active scan is polled. */
 export const SHADOW_SCAN_POLL_MS = 3000;
+
+/**
+ * Whether a source code scan command can upload its results itself. The
+ * service decides, through GET /api/v1/config: it needs sign-in through the
+ * sign-in ThunderID (THUNDER_BASE_URL).
+ */
+export function useShadowScanDirectUploadEnabled(): boolean {
+  const { data } = useRuntimeConfig();
+  return data?.shadowScanDirectUploadEnabled === true;
+}
 
 /** Whether a scan is still queued or running. */
 export function isShadowScanActive(status: ShadowScanStatus | undefined): boolean {

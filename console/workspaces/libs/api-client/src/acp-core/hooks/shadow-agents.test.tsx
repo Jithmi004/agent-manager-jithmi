@@ -20,6 +20,7 @@ import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { describe, expect, it, vi } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { renderHook, waitFor } from "../../test-utils/render-hook";
 
 const { pushSnackBar, logout, track, markSessionExpired } = vi.hoisted(() => ({
   pushSnackBar: vi.fn(),
@@ -38,6 +39,8 @@ vi.mock("./telemetry", () => ({
   markSessionExpired,
   useTrack: () => ({ track }),
 }));
+const getRuntimeConfig = vi.hoisted(() => vi.fn());
+vi.mock("../apis/runtime-config", () => ({ getRuntimeConfig }));
 vi.mock("../apis/shadow-agents", () => ({
   createShadowConnection: vi.fn(async (body: { name: string }) => {
     if (body.name === "taken") {
@@ -65,6 +68,7 @@ import {
   useDeleteShadowConnection,
   useDeleteShadowScan,
   useDeleteUnmanagedAgent,
+  useShadowScanDirectUploadEnabled,
   useShadowScans,
   useUploadShadowScanResults,
 } from "./shadow-agents";
@@ -285,5 +289,28 @@ describe("useDeleteUnmanagedAgent", () => {
     expect(error).toMatchObject({ status: 500 });
     expect(refreshed(["shadow-agents", "findings", "o", "one", "f1"])).toBe(true);
     expect(pushSnackBar).toHaveBeenCalledWith(expect.objectContaining({ type: "error" }));
+  });
+});
+
+describe("useShadowScanDirectUploadEnabled", () => {
+  it.each([
+    [{ shadowScanDirectUploadEnabled: true }, true],
+    [{ shadowScanDirectUploadEnabled: false }, false],
+    [{}, false],
+  ])("reads %j from the runtime config as %s", async (config, enabled) => {
+    getRuntimeConfig.mockResolvedValue(config);
+    const hook = await renderHook(() => ({ enabled: useShadowScanDirectUploadEnabled() }));
+    await waitFor(() => hook.client.getQueryData(["runtime-config"]) !== undefined);
+    await hook.rerender();
+    expect(hook.result.current.enabled).toBe(enabled);
+    hook.unmount();
+  });
+
+  it("is off when the config cannot be read", async () => {
+    getRuntimeConfig.mockRejectedValue(new Error("down"));
+    const hook = await renderHook(() => ({ enabled: useShadowScanDirectUploadEnabled() }));
+    await waitFor(() => hook.client.getQueryState(["runtime-config"])?.status === "error");
+    expect(hook.result.current.enabled).toBe(false);
+    hook.unmount();
   });
 });

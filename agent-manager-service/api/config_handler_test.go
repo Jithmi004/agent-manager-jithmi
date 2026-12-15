@@ -136,3 +136,33 @@ func TestConfigListsNoModules(t *testing.T) {
 	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v1/config", nil))
 	assert.Contains(t, rec.Body.String(), `"modules":[]`)
 }
+
+// The console offers a scan command's direct upload only when the config says
+// it is available: signed in through the ThunderID at THUNDER_BASE_URL, scan client set up.
+func TestConfigReportsShadowScanDirectUpload(t *testing.T) {
+	cfg := config.GetConfig()
+	orig := *cfg
+	t.Cleanup(func() { *cfg = orig })
+	read := func() bool {
+		rec := httptest.NewRecorder()
+		setupConfigMux().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v1/config", nil))
+		var got struct {
+			ShadowScanDirectUploadEnabled *bool `json:"shadowScanDirectUploadEnabled"`
+		}
+		require.NoError(t, json.NewDecoder(rec.Body).Decode(&got))
+		require.NotNil(t, got.ShadowScanDirectUploadEnabled)
+		return *got.ShadowScanDirectUploadEnabled
+	}
+
+	cfg.AuthMode = config.AuthModeIDP
+	cfg.IdentityProvider.Bundled = true
+	cfg.Thunder.BaseURL = "http://thunder.amp.localhost:8080"
+	cfg.IDP.ClientID = "amp-api-client"
+	cfg.ShadowRunner.ClientID = "amp-shadow-scan-client"
+	cfg.ShadowRunner.ClientSecret = "s"
+	cfg.KeyManagerConfigurations.Audience = []string{"amp-api-client", "amp-shadow-scan-client"}
+	assert.True(t, read(), "signed in through the ThunderID at THUNDER_BASE_URL")
+
+	cfg.AuthMode = config.AuthModeFile
+	assert.False(t, read(), "file sign-in has no scan token")
+}

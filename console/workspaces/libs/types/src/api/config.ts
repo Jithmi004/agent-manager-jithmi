@@ -32,6 +32,13 @@ export interface ConfigResponse {
    */
   eventsEnabled?: boolean;
   /**
+   * Whether a Shadow Agent Discovery source code scan command can publish its
+   * results itself (direct upload). It needs a scan token from the sign-in
+   * ThunderID. The console offers it only when true; otherwise the results file
+   * is uploaded from the console. Absent is treated as false.
+   */
+  shadowScanDirectUploadEnabled?: boolean;
+  /**
    * The server modules that are on, by name ("ai-gateway"). A console UI
    * module runs its pages only while its serverModule is listed, and shows
    * them locked otherwise. Read at boot; changes only with a restart.

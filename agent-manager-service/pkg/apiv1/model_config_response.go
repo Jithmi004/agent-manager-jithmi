@@ -25,6 +25,8 @@ type ConfigResponse struct {
 	ConsoleAnalyticsEnabled *bool `json:"consoleAnalyticsEnabled,omitempty"`
 	// Whether this deployment delivers platform events to event destinations, that is, whether it runs an event bus (EVENTS_MODE is not off). The console hides Events when false. Absent is treated as false.
 	EventsEnabled *bool `json:"eventsEnabled,omitempty"`
+	// Whether a source code scan command of Shadow Agent Discovery can publish its results itself (direct upload). It needs a scan token from the sign-in ThunderID (THUNDER_BASE_URL), so it is true only while users sign in through it and its scan client is set up. The console offers direct upload only when true; otherwise the results file is uploaded from the console. Absent is treated as false.
+	ShadowScanDirectUploadEnabled *bool `json:"shadowScanDirectUploadEnabled,omitempty"`
 }
 
 // NewConfigResponse instantiates a new ConfigResponse object
@@ -133,6 +135,38 @@ func (o *ConfigResponse) SetEventsEnabled(v bool) {
 	o.EventsEnabled = &v
 }
 
+// GetShadowScanDirectUploadEnabled returns the ShadowScanDirectUploadEnabled field value if set, zero value otherwise.
+func (o *ConfigResponse) GetShadowScanDirectUploadEnabled() bool {
+	if o == nil || IsNil(o.ShadowScanDirectUploadEnabled) {
+		var ret bool
+		return ret
+	}
+	return *o.ShadowScanDirectUploadEnabled
+}
+
+// GetShadowScanDirectUploadEnabledOk returns a tuple with the ShadowScanDirectUploadEnabled field value if set, nil otherwise
+// and a boolean to check if the value has been set.
+func (o *ConfigResponse) GetShadowScanDirectUploadEnabledOk() (*bool, bool) {
+	if o == nil || IsNil(o.ShadowScanDirectUploadEnabled) {
+		return nil, false
+	}
+	return o.ShadowScanDirectUploadEnabled, true
+}
+
+// HasShadowScanDirectUploadEnabled returns a boolean if a field has been set.
+func (o *ConfigResponse) HasShadowScanDirectUploadEnabled() bool {
+	if o != nil && !IsNil(o.ShadowScanDirectUploadEnabled) {
+		return true
+	}
+
+	return false
+}
+
+// SetShadowScanDirectUploadEnabled gets a reference to the given bool and assigns it to the ShadowScanDirectUploadEnabled field.
+func (o *ConfigResponse) SetShadowScanDirectUploadEnabled(v bool) {
+	o.ShadowScanDirectUploadEnabled = &v
+}
+
 func (o ConfigResponse) MarshalJSON() ([]byte, error) {
 	toSerialize, err := o.ToMap()
 	if err != nil {
@@ -149,6 +183,9 @@ func (o ConfigResponse) ToMap() (map[string]interface{}, error) {
 	}
 	if !IsNil(o.EventsEnabled) {
 		toSerialize["eventsEnabled"] = o.EventsEnabled
+	}
+	if !IsNil(o.ShadowScanDirectUploadEnabled) {
+		toSerialize["shadowScanDirectUploadEnabled"] = o.ShadowScanDirectUploadEnabled
 	}
 	return toSerialize, nil
 }

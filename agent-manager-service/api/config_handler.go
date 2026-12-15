@@ -49,6 +49,9 @@ func registerConfigRoutes(mux *http.ServeMux, modules func() []string) {
 		consoleAnalytics := growthanalytics.ConsoleEnabled(cfg.GrowthAnalytics)
 		// Events need the event bus; the console hides them otherwise.
 		eventsOn := cfg.Events.Mode != config.EventsModeOff
+		// A scan command can publish its results itself only with a scan
+		// token from the sign-in ThunderID (THUNDER_BASE_URL); the console offers it only then.
+		directUpload := cfg.ShadowScanDirectUploadUnavailable() == ""
 		// The console runs a module's pages only when it is listed here.
 		on := []string{}
 		if modules != nil {
@@ -56,9 +59,10 @@ func registerConfigRoutes(mux *http.ServeMux, modules func() []string) {
 		}
 		w.Header().Set("Content-Type", "application/json")
 		if err := json.NewEncoder(w).Encode(apiv1.ConfigResponse{
-			ConsoleAnalyticsEnabled: &consoleAnalytics,
-			EventsEnabled:           &eventsOn,
-			Modules:                 on,
+			ConsoleAnalyticsEnabled:       &consoleAnalytics,
+			EventsEnabled:                 &eventsOn,
+			ShadowScanDirectUploadEnabled: &directUpload,
+			Modules:                       on,
 		}); err != nil {
 			logger.GetLogger(r.Context()).Error("failed to encode config response", "error", err)
 		}

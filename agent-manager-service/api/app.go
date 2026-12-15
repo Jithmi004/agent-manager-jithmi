@@ -153,10 +153,6 @@ func MakeHTTPHandlerWithModules(params *wiring.AppParams, extraAPIRoutes func(*h
 	}
 	registerConfigRoutes(mux, onModules)
 
-	// Register the scan publisher at root level: a source code scan command
-	// authenticates with its scan token, not a sign-in token.
-	registerShadowPublisherRoute(mux, params)
-
 	// Register MCP at root level, with the core's tools and those the
 	// built-in features add.
 	//

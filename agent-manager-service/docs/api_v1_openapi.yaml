@@ -11902,6 +11902,15 @@ components:
             destinations, that is, whether it runs an event bus (EVENTS_MODE is
             not off). The console hides Events when false. Absent is treated as
             false.
+        shadowScanDirectUploadEnabled:
+          type: boolean
+          description: |
+            Whether a source code scan command of Shadow Agent Discovery can
+            publish its results itself (direct upload). It needs a scan token
+            from the sign-in ThunderID (THUNDER_BASE_URL), so it is true only while users sign in
+            through it and its scan client is set up. The console offers direct
+            upload only when true; otherwise the results file is uploaded from
+            the console. Absent is treated as false.
 
     CreateProjectRequest:
       type: object

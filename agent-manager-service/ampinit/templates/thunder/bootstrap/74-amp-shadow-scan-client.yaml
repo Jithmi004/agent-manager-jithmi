@@ -1,0 +1,27 @@
+# The client Shadow Agent Discovery's source code scan tokens are issued to
+# (SHADOW_RUNNER_CLIENT_ID). The token is printed in the customer's terminal for
+# an hour, so this client may ask for amp:shadow_agent:publish and nothing else.
+# 75-amp-role-shadow-scan-client.yaml grants it that one permission. Its tokens
+# name the default OU, the only organization of this deployment, so they need
+# ouId and ouHandle (see 50-amp-api-client.yaml).
+resource_type: application
+id: amp-shadow-scan-client
+type: m2m # client_credentials only, no interactive login
+name: "AMP Shadow Scan Client"
+description: "Publishes the results of Shadow Agent Discovery's source code scans"
+ouId: "01900000-0000-7000-8000-000000000001"
+inboundAuthConfig:
+  - type: oauth2
+    config:
+      clientId: {{ q .ShadowScanClient.ID }}
+      clientSecret: {{ q .ShadowScanClient.Secret }}
+      grantTypes: ["client_credentials"]
+      tokenEndpointAuthMethod: "client_secret_basic"
+      pkceRequired: false
+      publicClient: false
+      scopes: ["amp:shadow_agent:publish"]
+      token:
+        accessToken:
+          clientConfig:
+            validityPeriod: 3600
+            attributes: ["ouId", "ouHandle"]

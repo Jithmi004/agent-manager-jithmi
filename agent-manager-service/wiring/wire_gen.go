@@ -9,6 +9,9 @@ package wiring
 import (
 	"context"
 	"fmt"
+	"log/slog"
+	"time"
+
 	"github.com/google/wire"
 	"github.com/wso2/agent-manager/agent-manager-service/audit"
 	"github.com/wso2/agent-manager/agent-manager-service/clients/secretmanagersvc"
@@ -32,8 +35,6 @@ import (
 	"github.com/wso2/agent-manager/agent-manager-service/services/shadowagents/connectors/google"
 	"github.com/wso2/agent-manager/agent-manager-service/services/shadowagents/connectors/openai"
 	"gorm.io/gorm"
-	"log/slog"
-	"time"
 )
 
 // Injectors from wire.go:
@@ -96,11 +97,7 @@ func InitializeAppParamsWithEnvThunderEndpoints(cfg *config.Config, db *gorm.DB,
 	mcpServerController := controllers.NewMCPServerController(mcpServerService, lookup, service)
 	shadowAgentRepository := repositories.NewShadowAgentRepository(db, secretStore)
 	shadowConnectors := ProvideShadowConnectors(configConfig, logger)
-	shadowScanTokenSigner, err := ProvideShadowScanTokens(agentTokenManagerService)
-	if err != nil {
-		return nil, err
-	}
-	shadowScanRunner := services.NewShadowScanRunner(configConfig, shadowScanTokenSigner, logger)
+	shadowScanRunner := services.NewShadowScanRunner(configConfig, logger)
 	shadowAgentService := services.NewShadowAgentServiceWithScanRunner(shadowAgentRepository, shadowConnectors, agentManagerService, logger, shadowScanRunner)
 	shadowAgentController := controllers.NewShadowAgentController(shadowAgentService)
 	agentThunderClientRepository := ProvideAgentThunderClientRepository(db)
@@ -145,7 +142,6 @@ func InitializeAppParamsWithEnvThunderEndpoints(cfg *config.Config, db *gorm.DB,
 		AgentThunderReconciler:        agentThunderReconcilerService,
 		SecretJobWorker:               secretJobWorker,
 		ShadowAgentScanner:            shadowAgentScanner,
-		ShadowScanTokens:              shadowScanTokenSigner,
 		InfraResourceManager:          infraResourceManager,
 		AgentManagerService:           agentManagerService,
 		AgentTokenManagerService:      agentTokenManagerService,
@@ -236,11 +232,7 @@ func InitializeTestAppParamsWithClientMocks(cfg *config.Config, db *gorm.DB, aut
 	mcpServerController := controllers.NewMCPServerController(mcpServerService, lookup, service)
 	shadowAgentRepository := repositories.NewShadowAgentRepository(db, secretStore)
 	shadowConnectors := ProvideShadowConnectors(configConfig, logger)
-	shadowScanTokenSigner, err := ProvideShadowScanTokens(agentTokenManagerService)
-	if err != nil {
-		return nil, err
-	}
-	shadowScanRunner := services.NewShadowScanRunner(configConfig, shadowScanTokenSigner, logger)
+	shadowScanRunner := services.NewShadowScanRunner(configConfig, logger)
 	shadowAgentService := services.NewShadowAgentServiceWithScanRunner(shadowAgentRepository, shadowConnectors, agentManagerService, logger, shadowScanRunner)
 	shadowAgentController := controllers.NewShadowAgentController(shadowAgentService)
 	agentThunderReconcilerService := services.NewAgentThunderReconcilerService(agentThunderProvisioningService, agentThunderClientRepository, logger)
@@ -277,7 +269,6 @@ func InitializeTestAppParamsWithClientMocks(cfg *config.Config, db *gorm.DB, aut
 		AgentThunderReconciler:        agentThunderReconcilerService,
 		SecretJobWorker:               secretJobWorker,
 		ShadowAgentScanner:            shadowAgentScanner,
-		ShadowScanTokens:              shadowScanTokenSigner,
 		InfraResourceManager:          infraResourceManager,
 		AgentManagerService:           agentManagerService,
 		AgentTokenManagerService:      agentTokenManagerService,
@@ -322,8 +313,7 @@ var clientProviderSet = wire.NewSet(repositories.NewPlatformRepo, ProvideSecretM
 )
 
 var serviceProviderSet = wire.NewSet(services.NewAgentManagerService, services.NewInfraResourceManager, services.NewAgentTokenManagerService, fileauth.NewService, ProvideThunderConfig, services.NewAgentThunderReconcilerService, services.NewSecretJobWorker, services.NewEnvironmentService, ProvideEventBus,
-	ProvideEventPublisher, repositories.NewEventOutboxRepository, ProvideDestinationDrivers, services.NewEventDestinationService, services.NewEventSubscriptionService, wire.Bind(new(services.EventsCleaner), new(services.EventSubscriptionService)), wire.Bind(new(services.DestinationResolver), new(services.EventDestinationService)), services.NewEventDispatcherService, services.NewLLMProviderTemplateService, services.NewLLMProviderService, services.NewMCPServerService, managed.NewService, managed.NewLookup, wire.Bind(new(services.ManagedLookup), new(*managed.Lookup)), wire.Bind(new(services.ManagedReleaser), new(*managed.Service)), ProvideShadowConnectors,
-	ProvideShadowScanTokens, services.NewShadowScanRunner, services.NewShadowAgentServiceWithScanRunner, wire.Bind(new(services.ShadowAgentLookup), new(services.AgentManagerService)), services.NewShadowAgentScanner,
+	ProvideEventPublisher, repositories.NewEventOutboxRepository, ProvideDestinationDrivers, services.NewEventDestinationService, services.NewEventSubscriptionService, wire.Bind(new(services.EventsCleaner), new(services.EventSubscriptionService)), wire.Bind(new(services.DestinationResolver), new(services.EventDestinationService)), services.NewEventDispatcherService, services.NewLLMProviderTemplateService, services.NewLLMProviderService, services.NewMCPServerService, managed.NewService, managed.NewLookup, wire.Bind(new(services.ManagedLookup), new(*managed.Lookup)), wire.Bind(new(services.ManagedReleaser), new(*managed.Service)), ProvideShadowConnectors, services.NewShadowScanRunner, services.NewShadowAgentServiceWithScanRunner, wire.Bind(new(services.ShadowAgentLookup), new(services.AgentManagerService)), services.NewShadowAgentScanner,
 )
 
 var controllerProviderSet = wire.NewSet(controllers.NewAgentController, controllers.NewInfraResourceController, controllers.NewAgentTokenController, controllers.NewEnvironmentController, controllers.NewIdentityController, controllers.NewEventsController, controllers.NewLLMProviderTemplateController, controllers.NewLLMProviderController, controllers.NewMCPServerController, controllers.NewShadowAgentController)
@@ -518,14 +508,4 @@ func ProvideOrgResolver(client thundersvc.IdentityClient) middleware.OrgResolver
 // InitializeAppParams builds the core's services.
 func InitializeAppParams(cfg *config.Config, db *gorm.DB, secretProvider secretmanagersvc.Provider, agentThunderProvisioning services.AgentThunderProvisioningService) (*AppParams, error) {
 	return InitializeAppParamsWithEnvThunderEndpoints(cfg, db, secretProvider, agentThunderProvisioning, nil)
-}
-
-// ProvideShadowScanTokens is the agent token service as the signer of scan
-// tokens: they are signed with the agent token key, as workload tokens are.
-func ProvideShadowScanTokens(tokens services.AgentTokenManagerService) (services.ShadowScanTokenSigner, error) {
-	signer, ok := tokens.(services.ShadowScanTokenSigner)
-	if !ok {
-		return nil, fmt.Errorf("%T cannot sign scan tokens", tokens)
-	}
-	return signer, nil
 }

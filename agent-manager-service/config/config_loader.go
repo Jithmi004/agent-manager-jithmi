@@ -22,6 +22,7 @@ import (
 	"net"
 	"net/url"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -347,8 +348,13 @@ func loadSettings(strict bool) {
 	}
 	config.ShadowAgentsAllowPrivateEndpoints = r.readOptionalBool("SHADOW_AGENTS_ALLOW_PRIVATE_ENDPOINTS", false)
 	config.ShadowRunner = ShadowRunnerConfig{
-		Image:  shadowRunnerImage(r.readOptionalString("SHADOW_RUNNER_IMAGE", "")),
-		AMPURL: strings.TrimSpace(r.readOptionalString("SHADOW_RUNNER_AMP_URL", "")),
+		ClientID:     strings.TrimSpace(r.readOptionalString("SHADOW_RUNNER_CLIENT_ID", DefaultShadowScanClientID)),
+		ClientSecret: r.readOptionalString("SHADOW_RUNNER_CLIENT_SECRET", ""),
+		// ThunderID 1.0.2 has no organization token endpoint; see
+		// ShadowRunnerConfig.OrgTokenEndpointEnabled.
+		OrgTokenEndpointEnabled: r.readOptionalBool("SHADOW_RUNNER_ORG_TOKEN_ENDPOINT_ENABLED", false),
+		Image:                   shadowRunnerImage(r.readOptionalString("SHADOW_RUNNER_IMAGE", ""), Version),
+		AMPURL:                  strings.TrimSpace(r.readOptionalString("SHADOW_RUNNER_AMP_URL", "")),
 	}
 	if config.Events.Mode == "" {
 		config.Events.Mode = EventsModeOff
@@ -551,13 +557,156 @@ const shadowRunnerRepository = "ghcr.io/wso2/amp-agent-discovery-scanner"
 // in main's .github/release-config.json, which publishes the image.
 const shadowRunnerVersion = "0.1.1"
 
-// shadowRunnerImage trims SHADOW_RUNNER_IMAGE. When nothing is left it is
-// the published image of the runner version this code pins.
-func shadowRunnerImage(v string) string {
+// publishedVersionPattern matches the versions the workflows push images
+// under: a release (v1.1.0, v1.1.0-rc1), a nightly (0.0.0-dev-20261201), a
+// nightly dry run (0.0.0-dryrun-20261201-<run id>) and a dev build
+// (0.0.0-snapshot-20261201-<sha>).
+var publishedVersionPattern = regexp.MustCompile(
+	`^(v\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?|0\.0\.0-(dev|snapshot|dryrun)-[0-9A-Za-z-]+)$`)
+
+// shadowRunnerImage trims SHADOW_RUNNER_IMAGE. When nothing is left, a
+// published build (version is config.Version) gives the runner version this
+// code pins, or empty for any other build, such as a source build ("dev"),
+// whose runner may differ from any published one: scan commands then stay off
+// until SHADOW_RUNNER_IMAGE is set.
+func shadowRunnerImage(v, version string) string {
 	if v = strings.TrimSpace(v); v != "" {
 		return v
 	}
-	return shadowRunnerRepository + ":" + shadowRunnerVersion
+	if publishedVersionPattern.MatchString(version) {
+		return shadowRunnerRepository + ":" + shadowRunnerVersion
+	}
+	return ""
+}
+
+// DefaultShadowScanClientID is the client amp init registers in the sign-in
+// ThunderID for source code scan tokens (SHADOW_RUNNER_CLIENT_ID).
+const DefaultShadowScanClientID = "amp-shadow-scan-client"
+
+// ShadowScanTokenURL is the sign-in ThunderID's token endpoint the scan token
+// is requested from: THUNDER_BASE_URL with /oauth2/token.
+func (c *Config) ShadowScanTokenURL() string {
+	return strings.TrimRight(strings.TrimSpace(c.Thunder.BaseURL), "/") + organizationTokenPathSuffix
+}
+
+// ShadowScanDirectUploadUnavailable says why a source code scan command cannot
+// publish its results itself (direct upload), or "" when it can. Direct upload
+// needs a scan token from the sign-in ThunderID (THUNDER_BASE_URL), so it is available only while
+// users sign in through it (AUTH_MODE idp, no other IDP_ISSUER) and the scan
+// client is set and may be used (see ShadowRunnerClientConflicts). Without it
+// the scan command writes a results file, which a signed-in user uploads.
+func (c *Config) ShadowScanDirectUploadUnavailable() string {
+	switch {
+	case c.AuthMode != AuthModeIDP:
+		return "it needs sign-in through the ThunderID at THUNDER_BASE_URL (AUTH_MODE idp)"
+	case !c.IdentityProvider.Bundled:
+		return "it needs sign-in through the ThunderID at THUNDER_BASE_URL, not another IDP_ISSUER"
+	}
+	if _, err := OrganizationTokenURL(c.ShadowScanTokenURL(), "ou"); err != nil {
+		return "it needs a usable THUNDER_BASE_URL"
+	}
+	missing := []string{}
+	if c.ShadowRunner.ClientID == "" {
+		missing = append(missing, "SHADOW_RUNNER_CLIENT_ID")
+	}
+	if c.ShadowRunner.ClientSecret == "" {
+		missing = append(missing, "SHADOW_RUNNER_CLIENT_SECRET")
+	}
+	if len(missing) > 0 {
+		return "it needs " + strings.Join(missing, " and ") + " to be set"
+	}
+	return strings.Join(c.ShadowRunnerClientConflicts(), "; ")
+}
+
+// ShadowRunnerClientConflicts lists why the scan client
+// (SHADOW_RUNNER_CLIENT_ID) may not issue scan tokens although it is set,
+// or nil when it may. It does not report a client that is not set.
+//   - It is IDP_CLIENT_ID, a client other services trust by client ID: a token
+//     of it shown to a customer would carry that trust.
+//   - It is the scan tokens' audience, and KEY_MANAGER_AUDIENCE does not admit
+//     it, so every publish would fail with 401.
+func (c *Config) ShadowRunnerClientConflicts() []string {
+	clientID := strings.TrimSpace(c.ShadowRunner.ClientID)
+	if clientID == "" {
+		return nil
+	}
+	var conflicts []string
+	if clientID == strings.TrimSpace(c.IDP.ClientID) {
+		conflicts = append(conflicts,
+			"SHADOW_RUNNER_CLIENT_ID must be a client of its own, not IDP_CLIENT_ID")
+	}
+	if !audienceAdmits(c.KeyManagerConfigurations.Audience, clientID) {
+		conflicts = append(conflicts, fmt.Sprintf(
+			"KEY_MANAGER_AUDIENCE must admit SHADOW_RUNNER_CLIENT_ID %q: it is the scan tokens' audience", clientID))
+	}
+	return conflicts
+}
+
+// audienceAdmits reports whether an audience list (KEY_MANAGER_AUDIENCE) accepts
+// aud under the rules jwtassertion's validateAudience applies to a token: an
+// exact entry, or an entry ending in '*' that aud starts with. A list holding a
+// bare '*' anywhere admits nothing, as validateAudience refuses the whole list
+// then, whatever else it holds. config cannot import jwtassertion, which imports
+// config, so the rules are repeated here.
+func audienceAdmits(allowed []string, aud string) bool {
+	for _, entry := range allowed {
+		if strings.TrimSpace(entry) == "*" {
+			return false
+		}
+	}
+	for _, entry := range allowed {
+		a := strings.TrimSpace(entry)
+		if prefix, wildcard := strings.CutSuffix(a, "*"); wildcard {
+			if strings.HasPrefix(aud, prefix) {
+				return true
+			}
+			continue
+		}
+		if a == aud {
+			return true
+		}
+	}
+	return false
+}
+
+// organizationTokenPathSuffix is the token endpoint path an organization token
+// endpoint is derived from.
+const organizationTokenPathSuffix = "/oauth2/token"
+
+// organizationIDPattern is what an organization (organization unit) ID may look
+// like in an organization token endpoint path: one path segment of letters,
+// digits, '.', '_' and '-' (identity provider OU IDs are UUIDs), so it never needs
+// escaping and can never add or climb a path segment.
+var organizationIDPattern = regexp.MustCompile(`^[A-Za-z0-9._-]+$`)
+
+// OrganizationTokenURL returns the identity provider's token endpoint for one
+// organization: tokenURL, an absolute http(s) URL whose path ends in
+// /oauth2/token, with /ou/<ouID> inserted before that suffix. A token issued there
+// is scoped to that organization (its ouId claim names it).
+func OrganizationTokenURL(tokenURL, ouID string) (string, error) {
+	if !organizationIDPattern.MatchString(ouID) || ouID == "." || ouID == ".." {
+		return "", fmt.Errorf("invalid organization ID %q", ouID)
+	}
+	parsed, err := url.Parse(strings.TrimSpace(tokenURL))
+	if err != nil {
+		return "", fmt.Errorf("invalid token URL: %w", err)
+	}
+	if (parsed.Scheme != "https" && parsed.Scheme != "http") || parsed.Host == "" {
+		return "", fmt.Errorf("token URL must be an absolute http(s) URL")
+	}
+	if parsed.RawQuery != "" || parsed.Fragment != "" {
+		return "", fmt.Errorf("token URL must not carry a query or fragment")
+	}
+	prefix, ok := strings.CutSuffix(parsed.Path, organizationTokenPathSuffix)
+	if !ok {
+		return "", fmt.Errorf("token URL path must end with %s", organizationTokenPathSuffix)
+	}
+	if strings.Contains(prefix+"/", "/ou/") {
+		return "", fmt.Errorf("token URL must be the identity provider's own token endpoint, not an organization's")
+	}
+	parsed.Path = prefix + "/ou/" + ouID + organizationTokenPathSuffix
+	parsed.RawPath = ""
+	return parsed.String(), nil
 }
 
 // validateShadowRunnerAMPURL checks SHADOW_RUNNER_AMP_URL, the address a
@@ -868,6 +1017,7 @@ func derivedDefaults(serverPort int) defaults {
 		audience = []string{
 			"urn:wso2:amp", "localhost", valueOr("IDP_CLIENT_ID", "amp-api-client"),
 			valueOr("AMP_CONSOLE_CLIENT_ID", "amp-console-client"), "amctl", "am-mcp",
+			valueOr("SHADOW_RUNNER_CLIENT_ID", DefaultShadowScanClientID),
 		}
 	}
 	if publicURL != "" {

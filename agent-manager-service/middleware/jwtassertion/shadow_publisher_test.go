@@ -17,116 +17,179 @@
 package jwtassertion
 
 import (
-	"crypto/rand"
-	"crypto/rsa"
-	"errors"
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"testing"
-	"time"
 
-	"github.com/golang-jwt/jwt/v5"
+	"github.com/wso2/agent-manager/agent-manager-service/config"
 )
 
-// stubScanVerifier admits only the token "good", for jwksTestOrg.
-type stubScanVerifier struct{ calls int }
+const (
+	shadowPublishTestScope = "amp:shadow_agent:publish"
+	shadowScanTestClient   = "amp-shadow-scan-client"
+	// idpTestClient is this service's own client (IDP_CLIENT_ID).
+	idpTestClient = "amp-api-client"
+	// shadowTestOrg is the organization a scan token names.
+	shadowTestOrg = "6f1e2c3d-0000-4000-8000-000000000001"
+	// otherTestScope is a scope a scan token never carries.
+	otherTestScope = "amp:agent:read"
+)
 
-func (v *stubScanVerifier) VerifyScanToken(token string) (string, error) {
-	v.calls++
-	if token != "good" {
-		return "", errors.New("not a scan token")
+// withIssuingClient sets this service's own client (IDP_CLIENT_ID) for one
+// test.
+func withIssuingClient(t *testing.T, clientID string) {
+	t.Helper()
+	cfg := config.GetConfig()
+	orig := cfg.IDP.ClientID
+	t.Cleanup(func() { cfg.IDP.ClientID = orig })
+	cfg.IDP.ClientID = clientID
+}
+
+// withScanClient sets the scan client (the client scan tokens are issued to)
+// for one test.
+func withScanClient(t *testing.T, clientID string) {
+	t.Helper()
+	cfg := config.GetConfig()
+	orig := cfg.ShadowRunner.ClientID
+	t.Cleanup(func() { cfg.ShadowRunner.ClientID = orig })
+	cfg.ShadowRunner.ClientID = clientID
+}
+
+func TestShadowPublisherOrg(t *testing.T) {
+	withIssuingClient(t, idpTestClient)
+	withScanClient(t, shadowScanTestClient)
+	tests := []struct {
+		name   string
+		claims *TokenClaims
+		want   string
+	}{
+		{name: "no claims", claims: nil, want: ""},
+		{
+			name:   "scan token for an organization",
+			claims: &TokenClaims{OuId: shadowTestOrg, ClientID: shadowScanTestClient, Scope: shadowPublishTestScope},
+			want:   shadowTestOrg,
+		},
+		{
+			name:   "token of the service's own client with only the publish scope",
+			claims: &TokenClaims{OuId: shadowTestOrg, ClientID: idpTestClient, Scope: shadowPublishTestScope},
+			want:   "",
+		},
+		{
+			name: "user token of an Admin, whose role holds the publish permission",
+			claims: &TokenClaims{
+				OuId: shadowTestOrg, OuHandle: "acme", ClientID: "test-console-client", Sub: "user-1",
+				Scope: shadowPublishTestScope,
+			},
+			want: "",
+		},
+		{
+			name: "user token holding only the publish scope",
+			claims: &TokenClaims{
+				OuId: shadowTestOrg, ClientID: "test-console-client", Sub: "user-1", Scope: shadowPublishTestScope,
+			},
+			want: "",
+		},
+		{
+			name: "scan client with the publish scope and more",
+			claims: &TokenClaims{
+				OuId: shadowTestOrg, ClientID: shadowScanTestClient, Scope: shadowPublishTestScope + " amp:shadow_agent:delete",
+			},
+			want: "",
+		},
+		{
+			name:   "a token of the service's own client with another scope",
+			claims: &TokenClaims{OuId: shadowTestOrg, ClientID: idpTestClient, Scope: otherTestScope},
+			want:   "",
+		},
+		{
+			name:   "scan client with another scope",
+			claims: &TokenClaims{OuId: shadowTestOrg, ClientID: shadowScanTestClient, Scope: otherTestScope},
+			want:   "",
+		},
+		{
+			name:   "scan client without an organization",
+			claims: &TokenClaims{ClientID: shadowScanTestClient, Scope: shadowPublishTestScope},
+			want:   "",
+		},
 	}
-	return jwksTestOrg, nil
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx := context.Background()
+			if tc.claims != nil {
+				ctx = ContextWithTokenClaims(ctx, tc.claims)
+			}
+			if got := ShadowPublisherOrg(ctx); got != tc.want {
+				t.Errorf("ShadowPublisherOrg() = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
+
+// With no scan client, or one that is the service's own client, no token is
+// a scan token: there is no fallback to IDP_CLIENT_ID.
+func TestShadowPublisherOrgWithoutAScanClientOfItsOwn(t *testing.T) {
+	withIssuingClient(t, idpTestClient)
+	for name, scanClient := range map[string]string{
+		"no scan client":                        "",
+		"scan client is the IDP client":         idpTestClient,
+		"scan client is the IDP client, padded": " " + idpTestClient + " ",
+	} {
+		t.Run(name, func(t *testing.T) {
+			withScanClient(t, scanClient)
+			for _, client := range []string{"", idpTestClient} {
+				ctx := ContextWithTokenClaims(context.Background(),
+					&TokenClaims{OuId: shadowTestOrg, ClientID: client, Scope: shadowPublishTestScope})
+				if got := ShadowPublisherOrg(ctx); got != "" {
+					t.Errorf("ShadowPublisherOrg(client %q) = %q, want \"\"", client, got)
+				}
+			}
+		})
+	}
 }
 
 func TestShadowPublisherAuthMiddleware(t *testing.T) {
-	verifier := &stubScanVerifier{}
-	var reachedOrg, reachedJWT string
+	withIssuingClient(t, idpTestClient)
+	withScanClient(t, shadowScanTestClient)
 	reached := false
-	handler := ShadowPublisherAuthMiddleware(verifier)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	handler := ShadowPublisherAuthMiddleware()(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		reached = true
-		reachedOrg, reachedJWT = ShadowPublisherOrg(r.Context()), GetJWTFromContext(r.Context())
 		w.WriteHeader(http.StatusOK)
 	}))
-	serve := func(header string) int {
+	serve := func(claims *TokenClaims) int {
 		reached = false
 		req := httptest.NewRequest(http.MethodPost, "/api/v1/shadow-agent-publisher/scans/s/results", nil)
-		if header != "" {
-			req.Header.Set("Authorization", header)
+		if claims != nil {
+			req = req.WithContext(ContextWithTokenClaims(req.Context(), claims))
 		}
 		rec := httptest.NewRecorder()
 		handler.ServeHTTP(rec, req)
 		return rec.Code
 	}
 
-	for name, header := range map[string]string{
-		"no header":         "",
-		"empty bearer":      "Bearer ",
-		"not a bearer":      "Basic Z29vZA==",
-		"another token":     "Bearer a-sign-in-token",
-		"lower-case bearer": "bearer good",
-	} {
+	refused := map[string]*TokenClaims{
+		"user token with the publish scope": {
+			OuId: shadowTestOrg, OuHandle: "acme", ClientID: "test-console-client", Sub: "user-1", Scope: shadowPublishTestScope,
+		},
+		"scan client token with extra scopes": {
+			OuId: shadowTestOrg, ClientID: shadowScanTestClient, Scope: shadowPublishTestScope + " amp:org:view",
+		},
+		"token of the service's own client with only the publish scope": {
+			OuId: shadowTestOrg, ClientID: idpTestClient, Scope: shadowPublishTestScope,
+		},
+		"no claims": nil,
+	}
+	for name, claims := range refused {
 		t.Run("refuses "+name, func(t *testing.T) {
-			if code := serve(header); code != http.StatusUnauthorized || reached {
-				t.Fatalf("status = %d, reached = %v; want 401 and not reached", code, reached)
+			if code := serve(claims); code != http.StatusForbidden || reached {
+				t.Fatalf("status = %d, reached = %v; want 403 and not reached", code, reached)
 			}
 		})
 	}
 	t.Run("admits a scan token", func(t *testing.T) {
-		if code := serve("Bearer good"); code != http.StatusOK || !reached {
+		code := serve(&TokenClaims{OuId: shadowTestOrg, ClientID: shadowScanTestClient, Scope: shadowPublishTestScope})
+		if code != http.StatusOK || !reached {
 			t.Fatalf("status = %d, reached = %v; want 200 and reached", code, reached)
 		}
-		if reachedOrg != jwksTestOrg {
-			t.Errorf("ShadowPublisherOrg = %q, want %q", reachedOrg, jwksTestOrg)
-		}
-		if reachedJWT != "good" {
-			t.Errorf("the token travels on for the scan binding; got %q", reachedJWT)
-		}
 	})
-}
-
-func TestShadowPublisherOrgOutsideThePublisher(t *testing.T) {
-	ctx := ContextWithTokenClaims(t.Context(), &TokenClaims{OuId: jwksTestOrg, Scope: "amp:shadow_agent:publish"})
-	if got := ShadowPublisherOrg(ctx); got != "" {
-		t.Errorf("ShadowPublisherOrg(sign-in claims) = %q, want \"\"", got)
-	}
-}
-
-// A scan token is signed with a key the sign-in check may trust (in file mode
-// it trusts this service's own keys), so its issuer and audience are what keep
-// it out: neither is ever a sign-in issuer or audience.
-func TestJWTAuthRefusesAScanToken(t *testing.T) {
-	key, err := rsa.GenerateKey(rand.Reader, 2048)
-	if err != nil {
-		t.Fatal(err)
-	}
-	withJWKS(t, key, jwksTestAudience)
-	scan := TokenClaims{
-		OuId: jwksTestOrg, Scope: "amp:shadow_agent:publish",
-		RegisteredClaims: jwt.RegisteredClaims{
-			Issuer: "agent-manager-service/shadow-scan", Subject: jwksTestOrg,
-			Audience:  jwt.ClaimStrings{"amp-shadow-publisher"},
-			ExpiresAt: jwt.NewNumericDate(time.Now().Add(time.Hour)),
-		},
-	}
-	token := jwt.NewWithClaims(jwt.SigningMethodRS256, scan)
-	token.Header["kid"] = jwksTestKid
-	token.Header["typ"] = "amp-shadow-scan+jwt"
-	signed, err := token.SignedString(key)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := validateJWTWithJWKS(signed); !errors.Is(err, ErrBadIssuer) {
-		t.Fatalf("validateJWTWithJWKS(scan token) = %v, want ErrBadIssuer", err)
-	}
-
-	reached := false
-	h := JWTAuthMiddleware("Authorization", "")(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { reached = true }))
-	req := httptest.NewRequest(http.MethodGet, "/api/v1/shadow-agents/scans", nil)
-	req.Header.Set("Authorization", "Bearer "+signed)
-	rec := httptest.NewRecorder()
-	h.ServeHTTP(rec, req)
-	if rec.Code != http.StatusUnauthorized || reached {
-		t.Fatalf("status = %d, reached = %v; want 401 and not reached", rec.Code, reached)
-	}
 }

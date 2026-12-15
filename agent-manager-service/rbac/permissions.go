@@ -130,11 +130,16 @@ const (
 // admin credentials), their scans and inventory uploads, and the agents they
 // found and their onboarding. Granted to Admin only, because the findings show
 // how the organization uses each platform and who owns its agents.
+//
+// ShadowAgentPublish is the scope a source code scan token carries, alone: a
+// scan command publishes its results with it. Admin holds it too, but the
+// publish route admits only a scan token (jwtassertion.ShadowPublisherAuthMiddleware).
 const (
-	ShadowAgentCreate Permission = "shadow_agent:create"
-	ShadowAgentRead   Permission = "shadow_agent:read"
-	ShadowAgentUpdate Permission = "shadow_agent:update"
-	ShadowAgentDelete Permission = "shadow_agent:delete"
+	ShadowAgentCreate  Permission = "shadow_agent:create"
+	ShadowAgentRead    Permission = "shadow_agent:read"
+	ShadowAgentUpdate  Permission = "shadow_agent:update"
+	ShadowAgentDelete  Permission = "shadow_agent:delete"
+	ShadowAgentPublish Permission = "shadow_agent:publish"
 )
 
 // Role management permissions

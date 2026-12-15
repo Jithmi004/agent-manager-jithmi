@@ -875,16 +875,3 @@ func TestValidateShadowRunnerAMPURL(t *testing.T) {
 
 // SHADOW_RUNNER_IMAGE wins, trimmed; unset or blank, scan commands run the
 // pinned scanner image.
-func TestShadowRunnerImage(t *testing.T) {
-	pinned := "ghcr.io/wso2/amp-agent-discovery-scanner:" + shadowRunnerVersion
-	for env, want := range map[string]string{
-		" registry.example/r:1 ":          "registry.example/r:1",
-		"amp-agent-discovery-scanner:dev": "amp-agent-discovery-scanner:dev",
-		"":                                pinned,
-		"   ":                             pinned,
-	} {
-		if got := shadowRunnerImage(env); got != want {
-			t.Errorf("shadowRunnerImage(%q) = %q, want %q", env, got, want)
-		}
-	}
-}

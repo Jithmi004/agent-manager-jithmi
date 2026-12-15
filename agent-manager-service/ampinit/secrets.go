@@ -53,6 +53,7 @@ var Secrets = []Secret{
 	{Setting: "IDP_CLIENT_SECRET", Gen: randomToken(32)},
 	{Setting: "AMP_CONSOLE_CLIENT_SECRET", Gen: randomToken(32)},
 	{Setting: "THUNDER_CLIENT_SECRET", Gen: randomToken(32)},
+	{Setting: "SHADOW_RUNNER_CLIENT_SECRET", Gen: randomToken(32)},
 	// A known default keeps the first sign-in simple; set AMP_ADMIN_PASSWORD
 	// (amp.admin_password) before the first start to choose another.
 	{Setting: "AMP_ADMIN_PASSWORD", Shared: true, Gen: fixed(DefaultAdminPassword)},

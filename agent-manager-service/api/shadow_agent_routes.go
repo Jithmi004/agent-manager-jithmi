@@ -19,14 +19,11 @@ package api
 import (
 	"net/http"
 
-	"github.com/wso2/agent-manager/agent-manager-service/audit"
 	"github.com/wso2/agent-manager/agent-manager-service/controllers"
 	"github.com/wso2/agent-manager/agent-manager-service/middleware"
 	"github.com/wso2/agent-manager/agent-manager-service/middleware/growthanalytics"
 	"github.com/wso2/agent-manager/agent-manager-service/middleware/jwtassertion"
-	"github.com/wso2/agent-manager/agent-manager-service/pkg/logger"
 	"github.com/wso2/agent-manager/agent-manager-service/rbac"
-	"github.com/wso2/agent-manager/agent-manager-service/wiring"
 )
 
 // registerShadowAgentRoutes registers shadow agent discovery. It is an org
@@ -66,21 +63,15 @@ func registerShadowAgentRoutes(rr *middleware.RouteRegistrar, controller control
 	rr.HandleFuncWithValidationAndAuthz(route("GET", base+"/findings/{findingId}"), rbac.ShadowAgentRead, controller.GetFinding)
 	rr.HandleFuncWithValidationAndAuthz(route("POST", base+"/findings/{findingId}/onboarding"), rbac.ShadowAgentUpdate, growthanalytics.Track("amp.discovery.manage-shadow-agent", actionDims("onboarded-shadow-agent"), controller.OnboardFinding))
 	rr.HandleFuncWithValidationAndAuthz(route("DELETE", base+"/findings/{findingId}"), rbac.ShadowAgentDelete, growthanalytics.Track("amp.discovery.manage-shadow-agent", actionDims("deleted-shadow-agent"), controller.DeleteFinding))
-}
 
-// registerShadowPublisherRoute registers POST
-// /api/v1/shadow-agent-publisher/scans/{scanId}/results, where a source code
-// scan command publishes what it found, with its scan token. It is not a
-// signed-in route: the scan token is signed by this service, not by the
-// identity provider, so ShadowPublisherAuthMiddleware checks it in place of
-// the sign-in check, and admits nothing else. The organization comes from the
-// token. The service records the publish itself (shadow-scan:publish) and
-// refuses it unrecorded.
-func registerShadowPublisherRoute(mux *http.ServeMux, params *wiring.AppParams) {
-	h := http.Handler(http.HandlerFunc(params.ShadowAgentController.PublishScanResults))
-	h = middleware.WithAuditRecorder(params.AuditRecorder, audit.SurfacePublisher)(h)
-	h = jwtassertion.ShadowPublisherAuthMiddleware(params.ShadowScanTokens)(h)
-	h = logger.RequestLogger()(h)
-	h = middleware.AddCorrelationID()(h)
-	mux.Handle("POST /api/v1/shadow-agent-publisher/scans/{scanId}/results", middleware.RecovererOnPanic()(h))
+	// POST /shadow-agent-publisher/scans/{scanId}/results - a source code scan
+	// command publishes what it found, with its scan token. The org comes from
+	// the token. The permission check admits any token holding the publish
+	// scope; ShadowPublisherAuthMiddleware then admits only a scan token (the
+	// scan client SHADOW_RUNNER_CLIENT_ID, that scope alone), so an Admin's
+	// user token, and a token of this service's own client, is refused
+	// although it holds the permission.
+	publish := jwtassertion.ShadowPublisherAuthMiddleware()(http.HandlerFunc(controller.PublishScanResults))
+	rr.HandleFuncWithValidationAndAuthz(route("POST", "/shadow-agent-publisher/scans/{scanId}/results"),
+		rbac.ShadowAgentPublish, publish.ServeHTTP)
 }

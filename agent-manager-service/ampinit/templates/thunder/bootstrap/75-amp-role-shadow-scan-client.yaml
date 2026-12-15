@@ -1,0 +1,14 @@
+# Grants the scan client (74-amp-shadow-scan-client.yaml) the one permission its
+# tokens carry. It is assigned to nothing else.
+resource_type: role
+id: amp-role-shadow-scan-client
+name: Agent Manager Shadow Scan Publisher
+description: Publishes source code scan results of Shadow Agent Discovery
+ouHandle: default
+permissions:
+  - resourceServerId: amp-resource-server
+    permissions:
+      - "amp:shadow_agent:publish"
+assignments:
+  - id: {{ q .ShadowScanClient.ID }}
+    type: app

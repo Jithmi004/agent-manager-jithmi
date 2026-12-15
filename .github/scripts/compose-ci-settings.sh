@@ -25,6 +25,7 @@ cat <<YAML
       IDP_CLIENT_SECRET: amp-api-client-secret
       AMP_CONSOLE_CLIENT_SECRET: amp-console-client-secret
       THUNDER_CLIENT_SECRET: amp-system-client-secret
+      SHADOW_RUNNER_CLIENT_SECRET: amp-shadow-scan-client-secret
       AMP_ADMIN_PASSWORD: admin
 YAML
 # The observability credential step runs amp with amp-api's config, so it

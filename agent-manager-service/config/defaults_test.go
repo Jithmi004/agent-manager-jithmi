@@ -69,7 +69,7 @@ file_auth: {users_path: /tmp/users.yaml}
 	assert.Equal(t, "http://127.0.0.1:9000/auth/external/jwks.json", c.KeyManagerConfigurations.JWKSUrl)
 	assert.Equal(t, []string{"Agent Management Platform Local", "http://thunder.amp.localhost:8080", "amp-file-auth"}, c.KeyManagerConfigurations.Issuer)
 	assert.Equal(t, []string{
-		"urn:wso2:amp", "localhost", "amp-api-client", "amp-console-client", "amctl", "am-mcp",
+		"urn:wso2:amp", "localhost", "amp-api-client", "amp-console-client", "amctl", "am-mcp", "amp-shadow-scan-client",
 		"http://localhost:9000/mcp",
 	}, c.KeyManagerConfigurations.Audience)
 	assert.Equal(t, "amp-api-client", c.IDP.ClientID)

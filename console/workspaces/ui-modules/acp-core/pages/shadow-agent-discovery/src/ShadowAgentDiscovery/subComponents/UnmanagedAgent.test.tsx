@@ -18,7 +18,13 @@
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
-import { MemoryRouter, Route, Routes, useLocation, useNavigationType } from "react-router-dom";
+import {
+  MemoryRouter,
+  Route,
+  Routes,
+  useLocation,
+  useNavigationType,
+} from "react-router-dom";
 import type {
   ShadowAgentSummary,
   ShadowConnectionResponse,
@@ -29,7 +35,9 @@ import type {
   ShadowScanResponse,
 } from "@agent-management-platform/types";
 
-const finding = (over: Partial<ShadowFindingSummary> = {}): ShadowFindingSummary => ({
+const finding = (
+  over: Partial<ShadowFindingSummary> = {},
+): ShadowFindingSummary => ({
   id: "f1",
   connectionId: "c1",
   connectionName: "OpenAI prod",
@@ -43,12 +51,21 @@ const finding = (over: Partial<ShadowFindingSummary> = {}): ShadowFindingSummary
   firstSeenAt: "2026-11-01T00:00:00Z",
   lastSeenAt: "2026-11-10T00:00:00Z",
   present: true,
-  foundBy: [{ findingId: "f1", connectionId: "c1", connectionName: "OpenAI prod", present: true }],
+  foundBy: [
+    {
+      findingId: "f1",
+      connectionId: "c1",
+      connectionName: "OpenAI prod",
+      present: true,
+    },
+  ],
   onboarded: false,
   ...over,
 });
 
-const detail = (over: Partial<ShadowFindingDetail> = {}): ShadowFindingDetail => ({
+const detail = (
+  over: Partial<ShadowFindingDetail> = {},
+): ShadowFindingDetail => ({
   ...finding(),
   attributes: { model: "gpt-4.1", project: "Support" },
   related: [],
@@ -57,7 +74,8 @@ const detail = (over: Partial<ShadowFindingDetail> = {}): ShadowFindingDetail =>
       code: "openai.agent_object",
       name: "Agent object",
       source: "GET /v1/agents",
-      condition: "GET /v1/agents (OpenAI-Beta: agents=v1, project key): an item in data",
+      condition:
+        "GET /v1/agents (OpenAI-Beta: agents=v1, project key): an item in data",
       observed: { toolCount: 2 },
       detectedAt: "2026-11-10T00:00:00Z",
     },
@@ -75,7 +93,9 @@ const hoisted = vi.hoisted(() => ({
   connection: undefined as ShadowConnectionResponse | undefined,
   connectionError: null as unknown,
   projectsError: null as unknown,
-  projects: [{ metadata: { name: "default" }, spec: { displayName: "Default" } }] as {
+  projects: [
+    { metadata: { name: "default" }, spec: { displayName: "Default" } },
+  ] as {
     metadata: { name: string };
     spec: { displayName: string };
   }[],
@@ -104,30 +124,59 @@ const hoisted = vi.hoisted(() => ({
 }));
 
 vi.mock("@agent-management-platform/api-client", () => ({
-  useShadowFindings: (_org: string | undefined, query: ShadowFindingListQuery) => {
+  useShadowFindings: (
+    _org: string | undefined,
+    query: ShadowFindingListQuery,
+  ) => {
     hoisted.queries.push(query);
     return {
-      data: { findings: hoisted.findings, total: hoisted.findings.length, limit: 50, offset: 0 },
+      data: {
+        findings: hoisted.findings,
+        total: hoisted.findings.length,
+        limit: 50,
+        offset: 0,
+      },
       isLoading: false,
       error: hoisted.findingsError,
     };
   },
-  useShadowFinding: () => ({ data: hoisted.detail, isLoading: false, error: null }),
-  useOnboardShadowFinding: () => ({ mutate: hoisted.onboard, isPending: false }),
+  useShadowFinding: () => ({
+    data: hoisted.detail,
+    isLoading: false,
+    error: null,
+  }),
+  useOnboardShadowFinding: () => ({
+    mutate: hoisted.onboard,
+    isPending: false,
+  }),
   useCreateAgent: () => ({ mutate: hoisted.createAgent, isPending: false }),
   useListAllProjects: () => ({
-    data: hoisted.projectsError
-      ? undefined
-      : { list: hoisted.projects },
+    data: hoisted.projectsError ? undefined : { list: hoisted.projects },
     isLoading: false,
     error: hoisted.projectsError,
   }),
-  useDeleteShadowFinding: () => ({ mutate: hoisted.deleteAgent, isPending: false }),
-  useDeleteUnmanagedAgent: () => ({ mutateAsync: hoisted.deleteAgentAsync, isPending: false }),
-  useDeleteShadowFindings: () => ({ mutate: hoisted.deleteAll, isPending: false }),
-  useShadowSummary: () => ({ data: hoisted.summary, isLoading: false, error: null }),
+  useDeleteShadowFinding: () => ({
+    mutate: hoisted.deleteAgent,
+    isPending: false,
+  }),
+  useDeleteUnmanagedAgent: () => ({
+    mutateAsync: hoisted.deleteAgentAsync,
+    isPending: false,
+  }),
+  useDeleteShadowFindings: () => ({
+    mutate: hoisted.deleteAll,
+    isPending: false,
+  }),
+  useShadowSummary: () => ({
+    data: hoisted.summary,
+    isLoading: false,
+    error: null,
+  }),
   useShadowProviders: () => ({
-    data: hoisted.providers.length > 0 ? { providers: hoisted.providers, signals: [] } : undefined,
+    data:
+      hoisted.providers.length > 0
+        ? { providers: hoisted.providers, signals: [] }
+        : undefined,
     isLoading: false,
   }),
   useShadowConnection: () => ({
@@ -135,18 +184,30 @@ vi.mock("@agent-management-platform/api-client", () => ({
     isLoading: false,
     error: hoisted.connectionError,
   }),
-  useCreateShadowConnection: () => ({ mutate: hoisted.createConnection, isPending: false }),
-  useUpdateShadowConnection: () => ({ mutate: hoisted.updateConnection, isPending: false }),
+  useCreateShadowConnection: () => ({
+    mutate: hoisted.createConnection,
+    isPending: false,
+  }),
+  useUpdateShadowConnection: () => ({
+    mutate: hoisted.updateConnection,
+    isPending: false,
+  }),
   useShadowConnections: () => ({
     data: { connections: hoisted.connections },
     isLoading: false,
     error: null,
   }),
-  useShadowScans: () => ({ data: { scans: hoisted.scans }, isLoading: false, error: null }),
+  useShadowScans: () => ({
+    data: { scans: hoisted.scans },
+    isLoading: false,
+    error: null,
+  }),
   useShadowScan: (_org: string | undefined, id: string | undefined) => {
     hoisted.scanIds.push(id);
     const data =
-      hoisted.scanDetail?.id === id ? hoisted.scanDetail : hoisted.scans.find((s) => s.id === id);
+      hoisted.scanDetail?.id === id
+        ? hoisted.scanDetail
+        : hoisted.scans.find((s) => s.id === id);
     return {
       data: id ? data : undefined,
       isLoading: !!id && hoisted.scanLoading,
@@ -164,19 +225,22 @@ vi.mock("@agent-management-platform/api-client", () => ({
   useStartShadowScan: () => ({ mutate: hoisted.start, isPending: false }),
   useDeleteShadowConnection: () => ({ mutate: vi.fn(), isPending: false }),
   useTestShadowConnection: () => ({ mutate: hoisted.test, isPending: false }),
+  useShadowScanDirectUploadEnabled: () => true,
   useCreateShadowRunnerScan: () => ({
     mutate: hoisted.generate,
     reset: hoisted.resetGenerate,
     isPending: false,
   }),
-  isShadowScanActive: (s: string | undefined) => s === "queued" || s === "running",
+  isShadowScanActive: (s: string | undefined) =>
+    s === "queued" || s === "running",
   useTrack: () => ({ track: vi.fn() }),
   ConsoleAction: {},
 }));
 
 vi.mock("@agent-management-platform/shared-component", async (orig) => {
   const React = await import("react");
-  const actual = await orig<typeof import("@agent-management-platform/shared-component")>();
+  const actual =
+    await orig<typeof import("@agent-management-platform/shared-component")>();
   return {
     buildAgentCreationPayload: actual.buildAgentCreationPayload,
     ResourceListShell: ({
@@ -198,17 +262,29 @@ vi.mock("@agent-management-platform/shared-component", async (orig) => {
         toolbar,
         error ? error.message : isEmpty ? emptyState.title : children,
       ),
-    isListEmpty: ({ isLoading, count }: { isLoading: boolean; count: number }) =>
-      !isLoading && count === 0,
+    isListEmpty: ({
+      isLoading,
+      count,
+    }: {
+      isLoading: boolean;
+      count: number;
+    }) => !isLoading && count === 0,
     formatRelativeTime: () => "2 days ago",
-    CodeBlock: ({ code }: { code: string }) => React.createElement("pre", null, code),
+    CodeBlock: ({ code }: { code: string }) =>
+      React.createElement("pre", null, code),
     useConfirmationDialog: () => ({ addConfirmation: hoisted.addConfirmation }),
-    useUnsavedChangesGuard: () => ({ allowNavigation: (fn: () => void) => fn() }),
+    useUnsavedChangesGuard: () => ({
+      allowNavigation: (fn: () => void) => fn(),
+    }),
   };
 });
 
 import { FeatureManagementProvider } from "@agent-management-platform/feature-management";
-import { FindingDetail, parseCodeLocation, relationLabel } from "./FindingDetail";
+import {
+  FindingDetail,
+  parseCodeLocation,
+  relationLabel,
+} from "./FindingDetail";
 import { OnboardFinding } from "./OnboardFinding";
 
 /** Only the read permission: what a user without create, update or delete sees. */
@@ -223,11 +299,17 @@ function ShowLocation() {
   const l = useLocation();
   const navigation = useNavigationType();
   return (
-    <div data-testid="location" data-navigation={navigation}>{`${l.pathname}${l.search}`}</div>
+    <div
+      data-testid="location"
+      data-navigation={navigation}
+    >{`${l.pathname}${l.search}`}</div>
   );
 }
 
-const router = (ui: React.ReactNode, path = "/org/acme/shadow-agent-discovery") =>
+const router = (
+  ui: React.ReactNode,
+  path = "/org/acme/shadow-agent-discovery",
+) =>
   render(
     <MemoryRouter
       initialEntries={[path]}
@@ -249,7 +331,9 @@ beforeEach(() => {
   hoisted.connection = undefined;
   hoisted.connectionError = null;
   hoisted.projectsError = null;
-  hoisted.projects = [{ metadata: { name: "default" }, spec: { displayName: "Default" } }];
+  hoisted.projects = [
+    { metadata: { name: "default" }, spec: { displayName: "Default" } },
+  ];
   hoisted.scans = [];
   hoisted.scanDetail = null;
   hoisted.scanIds = [];
@@ -258,7 +342,6 @@ beforeEach(() => {
   hoisted.providers = [];
 });
 
-
 describe("FindingDetail", () => {
   const detailRoutes = (canManage = true) => (
     <FeatureManagementProvider featureAccess={canManage ? {} : READ_ONLY}>
@@ -266,15 +349,22 @@ describe("FindingDetail", () => {
         <Route
           path="/org/:orgId/shadow-agent-discovery/agents/:findingId"
           element={
-            <FindingDetail orgName="acme" listPath="/org/acme/shadow-agent-discovery?tab=agents" />
+            <FindingDetail
+              orgName="acme"
+              listPath="/org/acme/shadow-agent-discovery?tab=agents"
+            />
           }
         />
       </Routes>
     </FeatureManagementProvider>
   );
   const renderDetail = (canManage = true) =>
-    router(detailRoutes(canManage), "/org/acme/shadow-agent-discovery/agents/f1");
-  const sidebar = () => screen.getByRole("complementary", { name: "Properties" });
+    router(
+      detailRoutes(canManage),
+      "/org/acme/shadow-agent-discovery/agents/f1",
+    );
+  const sidebar = () =>
+    screen.getByRole("complementary", { name: "Properties" });
   const summary = () => screen.getByRole("region", { name: "Summary" });
 
   it("shows why it is an agent, what it uses and its status, and offers onboarding", () => {
@@ -286,12 +376,19 @@ describe("FindingDetail", () => {
       },
     });
     renderDetail();
-    expect(screen.getByRole("heading", { name: /^Support Bot/ })).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: /^Support Bot/ }),
+    ).toBeInTheDocument();
     expect(screen.getByText("Agent on OpenAI")).toBeInTheDocument();
     expect(screen.getByText("proj_1")).toBeInTheDocument();
     expect(screen.queryByLabelText("Location in code")).not.toBeInTheDocument();
     expect(screen.getAllByText("Unmanaged").length).toBeGreaterThan(0);
-    for (const section of ["Summary", "Why this is an agent", "What it uses", "Technical IDs"]) {
+    for (const section of [
+      "Summary",
+      "Why this is an agent",
+      "What it uses",
+      "Technical IDs",
+    ]) {
       expect(screen.getByText(section)).toBeInTheDocument();
     }
     expect(screen.getByText("Agent object")).toBeInTheDocument();
@@ -302,50 +399,70 @@ describe("FindingDetail", () => {
     expect(screen.queryByText("Show matched code")).not.toBeInTheDocument();
     // The raw evidence is behind Show listing details, and only rendered once opened.
     for (const name of ["Show listing details", "Technical IDs"]) {
-      expect(screen.getByRole("button", { name })).toHaveAttribute("aria-expanded", "false");
+      expect(screen.getByRole("button", { name })).toHaveAttribute(
+        "aria-expanded",
+        "false",
+      );
     }
     expect(screen.queryByText(/an item in data/)).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Show listing details" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Show listing details" }),
+    );
     expect(screen.getByText(/an item in data/)).toBeInTheDocument();
     expect(screen.getByText("toolCount: 2")).toBeInTheDocument();
     expect(screen.getByText("openai.agent_object")).toBeInTheDocument();
     expect(screen.getByText("Model")).toBeInTheDocument();
     expect(screen.getByText("gpt-4.1")).toBeInTheDocument();
     expect(screen.getByText("function · lookup_order")).toBeInTheDocument();
-    expect(screen.getByText("github · https://mcp.example.com")).toBeInTheDocument();
+    expect(
+      screen.getByText("github · https://mcp.example.com"),
+    ).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Technical IDs" }));
     expect(screen.getByText("Platform ID")).toBeInTheDocument();
     expect(screen.getByText("agent_abc")).toBeInTheDocument();
-    expect(within(sidebar()).getByText("Found by 1 connector")).toBeInTheDocument();
+    expect(
+      within(sidebar()).getByText("Found by 1 connector"),
+    ).toBeInTheDocument();
     expect(within(sidebar()).getByText("OpenAI prod")).toBeInTheDocument();
     expect(within(sidebar()).getByText("Listed")).toBeInTheDocument();
-    expect(screen.queryByLabelText(/merged into one agent/)).not.toBeInTheDocument();
+    expect(
+      screen.queryByLabelText(/merged into one agent/),
+    ).not.toBeInTheDocument();
     expect(within(summary()).getByText("proj_1")).toBeInTheDocument();
     expect(within(summary()).getByText("active")).toBeInTheDocument();
     expect(within(summary()).getByText("Last found")).toBeInTheDocument();
     expect(within(summary()).getByText("First found")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /from list|in list/ })).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Manage as external agent" })).toHaveAttribute(
+    expect(
+      screen.queryByRole("button", { name: /from list|in list/ }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Manage as external agent" }),
+    ).toHaveAttribute(
       "href",
       "/org/acme/shadow-agent-discovery/agents/f1/onboard",
     );
-    expect(screen.queryByText(/score|verdict|reviewed|dismiss/i)).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(/score|verdict|reviewed|dismiss/i),
+    ).not.toBeInTheDocument();
     expect(screen.queryByText("No longer found")).not.toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-    expect(screen.queryByText("Might be the same agent")).not.toBeInTheDocument();
+    expect(
+      screen.queryByText("Might be the same agent"),
+    ).not.toBeInTheDocument();
     expect(screen.queryByText(/can make mistakes/)).not.toBeInTheDocument();
     // Both were opened above.
-    expect(screen.getByRole("button", { name: "Show listing details" })).toHaveAttribute(
-      "aria-expanded",
-      "true",
-    );
-    expect(screen.getByRole("button", { name: "Technical IDs" })).toHaveAttribute(
-      "aria-expanded",
-      "true",
-    );
+    expect(
+      screen.getByRole("button", { name: "Show listing details" }),
+    ).toHaveAttribute("aria-expanded", "true");
+    expect(
+      screen.getByRole("button", { name: "Technical IDs" }),
+    ).toHaveAttribute("aria-expanded", "true");
   });
 
-  const codeAgent = (reviewedBy: string, over: Partial<ShadowFindingDetail> = {}) =>
+  const codeAgent = (
+    reviewedBy: string,
+    over: Partial<ShadowFindingDetail> = {},
+  ) =>
     detail({
       provider: "github",
       kind: "code_agent",
@@ -370,10 +487,14 @@ describe("FindingDetail", () => {
     renderDetail();
     expect(screen.getByText("Code agent on GitHub")).toBeInTheDocument();
     expect(within(summary()).getByText("support-bot")).toBeInTheDocument();
-    expect(within(summary()).getByText("samples/support/agent.py")).toBeInTheDocument();
+    expect(
+      within(summary()).getByText("samples/support/agent.py"),
+    ).toBeInTheDocument();
     expect(within(summary()).getByText("SupportAgent")).toBeInTheDocument();
     expect(within(summary()).getByText("langgraph")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Copy location" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Copy location" }),
+    ).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Technical IDs" }));
     expect(screen.getByText("Location in code")).toBeInTheDocument();
     expect(screen.queryByText("Platform ID")).not.toBeInTheDocument();
@@ -381,14 +502,20 @@ describe("FindingDetail", () => {
     expect(screen.getByText("Show matched code")).toBeInTheDocument();
     // Everything reported is in the Summary, so What it uses is left out.
     expect(screen.queryByText("What it uses")).not.toBeInTheDocument();
-    expect(within(summary()).getByText(/Reported by the scan command/)).toBeInTheDocument();
+    expect(
+      within(summary()).getByText(/Reported by the scan command/),
+    ).toBeInTheDocument();
     expect(within(sidebar()).getByText("Found")).toBeInTheDocument();
     expect(screen.queryByText("State")).not.toBeInTheDocument();
-    expect(screen.queryByText("Created at the platform")).not.toBeInTheDocument();
+    expect(
+      screen.queryByText("Created at the platform"),
+    ).not.toBeInTheDocument();
   });
 
   it("parses a code location, including an @N repeat and a location without a name", () => {
-    expect(parseCodeLocation("support-bot:samples/support/agent.py:SupportAgent@2")).toEqual({
+    expect(
+      parseCodeLocation("support-bot:samples/support/agent.py:SupportAgent@2"),
+    ).toEqual({
       repository: "support-bot",
       path: "samples/support/agent.py",
       symbol: "SupportAgent",
@@ -429,13 +556,19 @@ describe("FindingDetail", () => {
     expect(screen.queryByText("Confirmed by")).not.toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     // The AI caution is visible text, shown once, not hidden in a tooltip.
-    const caution = screen.queryAllByText("AI review can make mistakes, so check the evidence.");
+    const caution = screen.queryAllByText(
+      "AI review can make mistakes, so check the evidence.",
+    );
     expect(caution).toHaveLength(ai ? 1 : 0);
-    expect(screen.queryByLabelText(/can make mistakes/)).not.toBeInTheDocument();
+    expect(
+      screen.queryByLabelText(/can make mistakes/),
+    ).not.toBeInTheDocument();
   });
 
   it("shows only the repository of a location the runner capped", () => {
-    expect(parseCodeLocation(`support-bot:${"a/".repeat(20)}agent.py#0123456789ab`)).toEqual({
+    expect(
+      parseCodeLocation(`support-bot:${"a/".repeat(20)}agent.py#0123456789ab`),
+    ).toEqual({
       repository: "support-bot",
       path: "",
       symbol: "",
@@ -444,8 +577,12 @@ describe("FindingDetail", () => {
     hoisted.detail = codeAgent("rules", { externalId: capped });
     renderDetail();
     expect(within(summary()).getByText("support-bot")).toBeInTheDocument();
-    expect(within(summary()).queryByText(/agent\.py|#0123456789ab/)).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Copy location" })).not.toBeInTheDocument();
+    expect(
+      within(summary()).queryByText(/agent\.py|#0123456789ab/),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Copy location" }),
+    ).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Technical IDs" }));
     expect(screen.getByText(capped)).toBeInTheDocument();
   });
@@ -469,10 +606,14 @@ describe("FindingDetail", () => {
     expect(screen.getByText("python")).toBeInTheDocument();
     expect(screen.queryByText("Folder")).not.toBeInTheDocument();
     expect(screen.queryByText("Description")).not.toBeInTheDocument();
-    expect(screen.queryByText(/^(branch|language|projectPath|reviewedBy)$/)).toBeNull();
+    expect(
+      screen.queryByText(/^(branch|language|projectPath|reviewedBy)$/),
+    ).toBeNull();
     unmount();
 
-    hoisted.detail = codeAgent("rules", { attributes: { projectPath: "/services/bot" } });
+    hoisted.detail = codeAgent("rules", {
+      attributes: { projectPath: "/services/bot" },
+    });
     renderDetail();
     expect(screen.getByText("Folder")).toBeInTheDocument();
     expect(screen.getByText("/services/bot")).toBeInTheDocument();
@@ -489,8 +630,18 @@ describe("FindingDetail", () => {
     hoisted.detail = codeAgent("ai_review", {
       present: false,
       foundBy: [
-        { findingId: "f1", connectionId: "c1", connectionName: "WSO2 GitHub", present: false },
-        { findingId: "f9", connectionId: "c9", connectionName: "WSO2 mirror", present: false },
+        {
+          findingId: "f1",
+          connectionId: "c1",
+          connectionName: "WSO2 GitHub",
+          present: false,
+        },
+        {
+          findingId: "f9",
+          connectionId: "c9",
+          connectionName: "WSO2 mirror",
+          present: false,
+        },
       ],
     });
     renderDetail();
@@ -499,8 +650,12 @@ describe("FindingDetail", () => {
       "The latest scans no longer find this agent.",
     );
     expect(screen.getByText("No longer found")).toBeInTheDocument();
-    expect(within(sidebar()).getByText("Found by 2 connectors")).toBeInTheDocument();
-    expect(within(sidebar()).getAllByText("Not in latest scan")).toHaveLength(2);
+    expect(
+      within(sidebar()).getByText("Found by 2 connectors"),
+    ).toBeInTheDocument();
+    expect(within(sidebar()).getAllByText("Not in latest scan")).toHaveLength(
+      2,
+    );
   });
 
   it("falls back to the agent's own presence when it lists no connections", () => {
@@ -510,25 +665,43 @@ describe("FindingDetail", () => {
       "The latest scans no longer find this agent.",
     );
     expect(screen.getByText("No longer found")).toBeInTheDocument();
-    expect(within(sidebar()).getByText("Found by 1 connector")).toBeInTheDocument();
-    expect(within(sidebar()).getByText("Not in latest scan")).toBeInTheDocument();
+    expect(
+      within(sidebar()).getByText("Found by 1 connector"),
+    ).toBeInTheDocument();
+    expect(
+      within(sidebar()).getByText("Not in latest scan"),
+    ).toBeInTheDocument();
   });
 
   it("shows no notice while one connection still finds the agent, and says they merged", () => {
     hoisted.detail = codeAgent("rules", {
       present: false,
       foundBy: [
-        { findingId: "f1", connectionId: "c1", connectionName: "WSO2 GitHub", present: false },
-        { findingId: "f9", connectionId: "c9", connectionName: "WSO2 mirror", present: true },
+        {
+          findingId: "f1",
+          connectionId: "c1",
+          connectionName: "WSO2 GitHub",
+          present: false,
+        },
+        {
+          findingId: "f9",
+          connectionId: "c9",
+          connectionName: "WSO2 mirror",
+          present: true,
+        },
       ],
     });
     renderDetail();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(screen.queryByText("No longer found")).not.toBeInTheDocument();
-    expect(within(sidebar()).getByText("Not in latest scan")).toBeInTheDocument();
+    expect(
+      within(sidebar()).getByText("Not in latest scan"),
+    ).toBeInTheDocument();
     expect(within(sidebar()).getByText("Found")).toBeInTheDocument();
     expect(
-      within(sidebar()).getByText("Results from these connectors were merged into one agent."),
+      within(sidebar()).getByText(
+        "Results from these connectors were merged into one agent.",
+      ),
     ).toBeInTheDocument();
     expect(screen.queryByText(/It is shown once/)).not.toBeInTheDocument();
   });
@@ -545,13 +718,17 @@ describe("FindingDetail", () => {
     expect(within(heading).getByText("Managed")).toBeInTheDocument();
     expect(within(summary()).getByText("Managed as")).toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-    const linked = within(summary()).getByRole("link", { name: "default / support-bot" });
+    const linked = within(summary()).getByRole("link", {
+      name: "default / support-bot",
+    });
     expect(linked).toHaveAttribute(
       "href",
       "/org/acme/project/default/agents/support-bot",
     );
     expect(linked).toHaveClass("MuiLink-root");
-    expect(screen.getByRole("link", { name: "Open managed agent" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Open managed agent" }),
+    ).toBeInTheDocument();
     expect(
       screen.queryByRole("link", { name: "Manage as external agent" }),
     ).not.toBeInTheDocument();
@@ -562,25 +739,48 @@ describe("FindingDetail", () => {
       ownerHint: { email: "alice@acme.com", source: "GET /v1/agents" },
       providerCreatedAt: "2026-10-01T00:00:00Z",
       foundBy: [
-        { findingId: "f1", connectionId: "c1", connectionName: "OpenAI prod", present: true },
-        { findingId: "f9", connectionId: "c9", connectionName: "OpenAI audit", present: false },
+        {
+          findingId: "f1",
+          connectionId: "c1",
+          connectionName: "OpenAI prod",
+          present: true,
+        },
+        {
+          findingId: "f9",
+          connectionId: "c9",
+          connectionName: "OpenAI audit",
+          present: false,
+        },
       ],
     });
     renderDetail();
     expect(within(sidebar()).getByText("OpenAI audit")).toBeInTheDocument();
-    expect(within(sidebar()).getByText("Not in latest scan")).toBeInTheDocument();
-    expect(within(sidebar()).getByText("Found by 2 connectors")).toBeInTheDocument();
+    expect(
+      within(sidebar()).getByText("Not in latest scan"),
+    ).toBeInTheDocument();
+    expect(
+      within(sidebar()).getByText("Found by 2 connectors"),
+    ).toBeInTheDocument();
     expect(within(summary()).getByText("Created by")).toBeInTheDocument();
     expect(within(summary()).getByText("alice@acme.com")).toBeInTheDocument();
-    expect(within(summary()).getByText("From GET /v1/agents")).toBeInTheDocument();
-    expect(within(summary()).getByText("Created at the platform")).toBeInTheDocument();
+    expect(
+      within(summary()).getByText("From GET /v1/agents"),
+    ).toBeInTheDocument();
+    expect(
+      within(summary()).getByText("Created at the platform"),
+    ).toBeInTheDocument();
   });
 
   it("words a cloud agent no platform lists any more, and shows possible duplicates", () => {
     hoisted.detail = detail({
       present: false,
       foundBy: [
-        { findingId: "f1", connectionId: "c1", connectionName: "OpenAI prod", present: false },
+        {
+          findingId: "f1",
+          connectionId: "c1",
+          connectionName: "OpenAI prod",
+          present: false,
+        },
       ],
       related: [
         {
@@ -596,12 +796,21 @@ describe("FindingDetail", () => {
     expect(screen.getByRole("alert")).toHaveTextContent(
       "The latest scans no longer list this agent.",
     );
-    expect(within(sidebar()).getByText("Might be the same agent")).toBeInTheDocument();
-    const related = within(sidebar()).getByRole("link", { name: "support-bot" });
-    expect(related).toHaveAttribute("href", "/org/acme/shadow-agent-discovery/agents/f7");
+    expect(
+      within(sidebar()).getByText("Might be the same agent"),
+    ).toBeInTheDocument();
+    const related = within(sidebar()).getByRole("link", {
+      name: "support-bot",
+    });
+    expect(related).toHaveAttribute(
+      "href",
+      "/org/acme/shadow-agent-discovery/agents/f7",
+    );
     expect(related).toHaveClass("MuiLink-root");
     expect(
-      within(sidebar()).getByText("Possible duplicate · Microsoft Foundry · same name"),
+      within(sidebar()).getByText(
+        "Possible duplicate · Microsoft Foundry · same name",
+      ),
     ).toBeInTheDocument();
     expect(relationLabel("possible_duplicate")).toBe("Possible duplicate");
   });
@@ -642,8 +851,12 @@ describe("FindingDetail", () => {
     expect(confirmation.description).toContain(
       "The agent and its evidence are deleted from Agent Manager.",
     );
-    expect(confirmation.description).toContain("Nothing changes on the platform or repository");
-    expect(confirmation.description).toContain("a later scan lists the agent again");
+    expect(confirmation.description).toContain(
+      "Nothing changes on the platform or repository",
+    );
+    expect(confirmation.description).toContain(
+      "a later scan lists the agent again",
+    );
 
     act(() => confirmation.onConfirm());
     expect(hoisted.deleteAgentAsync).toHaveBeenCalledWith("f1");
@@ -656,7 +869,10 @@ describe("FindingDetail", () => {
       "/org/acme/shadow-agent-discovery?tab=agents",
     );
     // Replaced, so Back does not land on the deleted agent's page.
-    expect(screen.getByTestId("location")).toHaveAttribute("data-navigation", "REPLACE");
+    expect(screen.getByTestId("location")).toHaveAttribute(
+      "data-navigation",
+      "REPLACE",
+    );
   });
 
   it("goes back even when the page drops the Delete card while it deletes", async () => {
@@ -666,7 +882,11 @@ describe("FindingDetail", () => {
     fireEvent.click(screen.getByRole("button", { name: "Delete agent" }));
     act(() => hoisted.addConfirmation.mock.lastCall?.[0].onConfirm());
     // A refetch while it deletes re-renders the page without the card.
-    hoisted.detail = detail({ onboarded: true, linkedProject: "default", linkedAgent: "a" });
+    hoisted.detail = detail({
+      onboarded: true,
+      linkedProject: "default",
+      linkedAgent: "a",
+    });
     view.rerender(
       <MemoryRouter
         initialEntries={["/org/acme/shadow-agent-discovery/agents/f1"]}
@@ -676,7 +896,9 @@ describe("FindingDetail", () => {
         <ShowLocation />
       </MemoryRouter>,
     );
-    expect(screen.queryByRole("button", { name: "Delete agent" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Delete agent" }),
+    ).not.toBeInTheDocument();
     await end(true);
     expect(screen.getByTestId("location")).toHaveTextContent(
       "/org/acme/shadow-agent-discovery?tab=agents",
@@ -694,17 +916,28 @@ describe("FindingDetail", () => {
     expect(screen.getByTestId("location")).toHaveTextContent(
       "/org/acme/shadow-agent-discovery/agents/f1",
     );
-    expect(screen.getByTestId("location")).toHaveAttribute("data-navigation", "POP");
+    expect(screen.getByTestId("location")).toHaveAttribute(
+      "data-navigation",
+      "POP",
+    );
   });
 
   it("offers no Delete for an onboarded agent or a read-only user", () => {
-    hoisted.detail = detail({ onboarded: true, linkedProject: "default", linkedAgent: "a" });
+    hoisted.detail = detail({
+      onboarded: true,
+      linkedProject: "default",
+      linkedAgent: "a",
+    });
     const { unmount } = renderDetail();
-    expect(screen.queryByRole("button", { name: "Delete agent" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Delete agent" }),
+    ).not.toBeInTheDocument();
     unmount();
     hoisted.detail = detail();
     renderDetail(false);
-    expect(screen.queryByRole("button", { name: "Delete agent" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Delete agent" }),
+    ).not.toBeInTheDocument();
   });
 });
 
@@ -715,7 +948,10 @@ describe("OnboardFinding", () => {
         <Route
           path="/org/:orgId/shadow-agent-discovery/agents/:findingId/onboard"
           element={
-            <OnboardFinding orgName="acme" listPath="/org/acme/shadow-agent-discovery?tab=agents" />
+            <OnboardFinding
+              orgName="acme"
+              listPath="/org/acme/shadow-agent-discovery?tab=agents"
+            />
           }
         />
       </Routes>,
@@ -725,12 +961,16 @@ describe("OnboardFinding", () => {
   it("explains onboarding as an external agent, then registers and links it", () => {
     hoisted.detail = detail();
     renderOnboard();
-    expect(screen.getByRole("heading", { name: "Manage Support Bot" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Manage Support Bot" }),
+    ).toBeInTheDocument();
     expect(screen.getByText("What managing it does")).toBeInTheDocument();
     expect(screen.getByText(/externally-hosted agent/)).toBeInTheDocument();
     expect(screen.getByText("After you register")).toBeInTheDocument();
     expect(screen.getByText("Set up the agent")).toBeInTheDocument();
-    expect(screen.queryByText(/Platform-hosted|build.*from source/i)).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(/Platform-hosted|build.*from source/i),
+    ).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Manage" }));
     expect(hoisted.createAgent).toHaveBeenCalledTimes(1);
     const [req, opts] = hoisted.createAgent.mock.calls[0];
@@ -741,7 +981,9 @@ describe("OnboardFinding", () => {
       provisioning: { type: "external" },
       agentType: { type: "external-agent-api" },
     });
-    expect(req.body.description).toContain("Discovered by Shadow Agent Discovery");
+    expect(req.body.description).toContain(
+      "Discovered by Shadow Agent Discovery",
+    );
     opts.onSuccess();
     expect(hoisted.onboard).toHaveBeenCalledWith(
       { projectName: "default", agentName: "support-bot" },
@@ -756,20 +998,30 @@ describe("OnboardFinding", () => {
     hoisted.detail = detail();
     hoisted.projects = [];
     renderOnboard();
-    expect(screen.getByText("Create a project first. The agent is registered in a project.")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Create project" })).toHaveAttribute("href", "/org/acme/newProject");
+    expect(
+      screen.getByText(
+        "Create a project first. The agent is registered in a project.",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Create project" }),
+    ).toHaveAttribute("href", "/org/acme/newProject");
   });
 
   it("does not ask for a project when the organization has one", () => {
     hoisted.detail = detail();
     renderOnboard();
-    expect(screen.queryByText(/Create a project first/)).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(/Create a project first/),
+    ).not.toBeInTheDocument();
   });
 
   it("refuses an invalid agent name before calling anything", () => {
     hoisted.detail = detail();
     renderOnboard();
-    fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: "9bad" } });
+    fireEvent.change(screen.getByLabelText(/^Name/), {
+      target: { value: "9bad" },
+    });
     fireEvent.click(screen.getByRole("button", { name: "Manage" }));
     expect(hoisted.createAgent).not.toHaveBeenCalled();
   });
@@ -798,10 +1050,18 @@ describe("FindingDetail (listing and identifiers)", () => {
       linkedAgent: "support-bot",
     });
     renderDetail();
-    expect(screen.queryByRole("button", { name: "Remove from list" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Show in list" })).not.toBeInTheDocument();
-    expect(screen.queryByText(/Removed from the Unmanaged Agents list/)).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /Open managed agent/ })).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Remove from list" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Show in list" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(/Removed from the Unmanaged Agents list/),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: /Open managed agent/ }),
+    ).toBeInTheDocument();
   });
 
   it("shows long identifiers with a copy button, and Your inventory's labels", () => {
@@ -814,12 +1074,20 @@ describe("FindingDetail (listing and identifiers)", () => {
       },
     });
     renderDetail();
-    expect(screen.queryByRole("button", { name: "Copy Agent URL" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Copy Agent URL" }),
+    ).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Technical IDs" }));
     expect(screen.getByText("Agent URL")).toBeInTheDocument();
-    expect(screen.getByText("https://agents.example.com/invoice")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Copy Agent URL" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Copy Platform ID" })).toBeInTheDocument();
+    expect(
+      screen.getByText("https://agents.example.com/invoice"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Copy Agent URL" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Copy Platform ID" }),
+    ).toBeInTheDocument();
     expect(screen.getByText("Runs on")).toBeInTheDocument();
     expect(screen.getByText("LangGraph Platform")).toBeInTheDocument();
     expect(screen.getByText("Sorts invoices")).toBeInTheDocument();
@@ -828,4 +1096,3 @@ describe("FindingDetail (listing and identifiers)", () => {
     expect(screen.queryByText("agentUrl")).not.toBeInTheDocument();
   });
 });
-

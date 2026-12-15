@@ -104,7 +104,6 @@ var serviceProviderSet = wire.NewSet(
 	wire.Bind(new(services.ManagedLookup), new(*managed.Lookup)),
 	wire.Bind(new(services.ManagedReleaser), new(*managed.Service)),
 	ProvideShadowConnectors,
-	ProvideShadowScanTokens,
 	services.NewShadowScanRunner,
 	services.NewShadowAgentServiceWithScanRunner,
 	wire.Bind(new(services.ShadowAgentLookup), new(services.AgentManagerService)),
@@ -373,14 +372,4 @@ func InitializeTestAppParamsWithClientMocks(
 		wire.Struct(new(AppParams), "*"),
 	)
 	return &AppParams{}, nil
-}
-
-// ProvideShadowScanTokens is the agent token service as the signer of scan
-// tokens: they are signed with the agent token key, as workload tokens are.
-func ProvideShadowScanTokens(tokens services.AgentTokenManagerService) (services.ShadowScanTokenSigner, error) {
-	signer, ok := tokens.(services.ShadowScanTokenSigner)
-	if !ok {
-		return nil, fmt.Errorf("%T cannot sign scan tokens", tokens)
-	}
-	return signer, nil
 }

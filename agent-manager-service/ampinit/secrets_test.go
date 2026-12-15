@@ -29,7 +29,7 @@ func clearSecrets(t *testing.T) {
 	t.Helper()
 	for _, k := range []string{
 		"ENCRYPTION_KEY", "IDP_CLIENT_SECRET", "AMP_CONSOLE_CLIENT_SECRET",
-		"THUNDER_CLIENT_SECRET", "AMP_ADMIN_PASSWORD",
+		"THUNDER_CLIENT_SECRET", "SHADOW_RUNNER_CLIENT_SECRET", "AMP_ADMIN_PASSWORD",
 		"DB_PASSWORD", "DB_DRIVER", "DB_HOST", "AMP_SHARED_SECRETS_DIR",
 	} {
 		t.Setenv(k, "")
@@ -49,7 +49,7 @@ func TestEnsureSecretsGeneratesOnce(t *testing.T) {
 	dir := t.TempDir()
 	require.NoError(t, EnsureSecrets(dir, nil))
 	first := map[string]string{}
-	for _, name := range []string{"amp-api-client-secret", "amp-console-client-secret", "amp-system-client-secret", "admin-password"} {
+	for _, name := range []string{"amp-api-client-secret", "amp-console-client-secret", "amp-system-client-secret", "amp-shadow-scan-client-secret", "admin-password"} {
 		p := filepath.Join(dir, name)
 		info, err := os.Stat(p)
 		require.NoError(t, err, name)

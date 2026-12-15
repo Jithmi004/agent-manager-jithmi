@@ -31,7 +31,9 @@ import type {
   ShadowScanResponse,
 } from "@agent-management-platform/types";
 
-const finding = (over: Partial<ShadowFindingSummary> = {}): ShadowFindingSummary => ({
+const finding = (
+  over: Partial<ShadowFindingSummary> = {},
+): ShadowFindingSummary => ({
   id: "f1",
   connectionId: "c1",
   connectionName: "OpenAI prod",
@@ -45,12 +47,21 @@ const finding = (over: Partial<ShadowFindingSummary> = {}): ShadowFindingSummary
   firstSeenAt: "2026-11-01T00:00:00Z",
   lastSeenAt: "2026-11-10T00:00:00Z",
   present: true,
-  foundBy: [{ findingId: "f1", connectionId: "c1", connectionName: "OpenAI prod", present: true }],
+  foundBy: [
+    {
+      findingId: "f1",
+      connectionId: "c1",
+      connectionName: "OpenAI prod",
+      present: true,
+    },
+  ],
   onboarded: false,
   ...over,
 });
 
-const connection = (over: Partial<ShadowConnectionResponse> = {}): ShadowConnectionResponse => ({
+const connection = (
+  over: Partial<ShadowConnectionResponse> = {},
+): ShadowConnectionResponse => ({
   id: "c1",
   name: "OpenAI prod",
   provider: "openai",
@@ -89,7 +100,9 @@ const scan = (over: Partial<ShadowScanResponse> = {}): ShadowScanResponse => ({
  * A scan of OpenAI prod (done, 2 agents), AWS prod (being scanned) and Inventory (not
  * started). Its findingsCount is the sum of the finished connections'.
  */
-const runningScan = (over: Partial<ShadowScanResponse> = {}): ShadowScanResponse =>
+const runningScan = (
+  over: Partial<ShadowScanResponse> = {},
+): ShadowScanResponse =>
   scan({
     status: "running",
     connectionIds: ["c1", "c2", "c3"],
@@ -113,7 +126,11 @@ const runningScan = (over: Partial<ShadowScanResponse> = {}): ShadowScanResponse
         startedAt: "2026-11-10T00:01:00Z",
         calls: [
           { call: "ListAgents", outcome: "ok", items: 2 },
-          { call: "ListKnowledgeBases", outcome: "permission_denied", items: 0 },
+          {
+            call: "ListKnowledgeBases",
+            outcome: "permission_denied",
+            items: 0,
+          },
           { call: "ListAgentRuntimes", outcome: "ok", items: 5 },
         ],
       },
@@ -158,11 +175,29 @@ const inventorySpec = (): ShadowProviderSpec => ({
   docs: [],
   capabilities: [],
   fileUpload: true,
-  setupSteps: ["Download a template and list your agents in it.", "Upload the file."],
+  setupSteps: [
+    "Download a template and list your agents in it.",
+    "Upload the file.",
+  ],
   inventoryFields: [
-    { name: "id", required: true, description: "Your ID of the agent.", example: "hr-bot" },
-    { name: "name", required: true, description: "The agent's name.", example: "HR, \"helper\"" },
-    { name: "owner", required: false, description: "Who owns it.", example: "Ana" },
+    {
+      name: "id",
+      required: true,
+      description: "Your ID of the agent.",
+      example: "hr-bot",
+    },
+    {
+      name: "name",
+      required: true,
+      description: "The agent's name.",
+      example: 'HR, "helper"',
+    },
+    {
+      name: "owner",
+      required: false,
+      description: "Who owns it.",
+      example: "Ana",
+    },
     {
       name: "labels",
       required: false,
@@ -229,10 +264,15 @@ const hoisted = vi.hoisted(() => ({
   downloadTemplate: vi.fn(),
   /** What the form last told the unsaved-changes guard: true would ask before leaving. */
   guardDirty: false,
+  /** GET /api/v1/config's shadowScanDirectUploadEnabled. */
+  directUploadEnabled: true,
 }));
 
 vi.mock("@agent-management-platform/api-client", () => ({
-  useShadowFindings: (_org: string | undefined, query: ShadowFindingListQuery) => {
+  useShadowFindings: (
+    _org: string | undefined,
+    query: ShadowFindingListQuery,
+  ) => {
     hoisted.queries.push(query);
     return {
       data: {
@@ -245,8 +285,15 @@ vi.mock("@agent-management-platform/api-client", () => ({
       error: hoisted.findingsError,
     };
   },
-  useShadowFinding: () => ({ data: hoisted.detail, isLoading: false, error: null }),
-  useOnboardShadowFinding: () => ({ mutate: hoisted.onboard, isPending: false }),
+  useShadowFinding: () => ({
+    data: hoisted.detail,
+    isLoading: false,
+    error: null,
+  }),
+  useOnboardShadowFinding: () => ({
+    mutate: hoisted.onboard,
+    isPending: false,
+  }),
   useCreateAgent: () => ({ mutate: hoisted.createAgent, isPending: false }),
   useListProjects: () => ({
     data: hoisted.projectsError
@@ -255,11 +302,24 @@ vi.mock("@agent-management-platform/api-client", () => ({
     isLoading: false,
     error: hoisted.projectsError,
   }),
-  useDeleteShadowFinding: () => ({ mutate: hoisted.deleteAgent, isPending: false }),
-  useDeleteShadowFindings: () => ({ mutate: hoisted.deleteAll, isPending: false }),
-  useShadowSummary: () => ({ data: hoisted.summary, isLoading: false, error: null }),
+  useDeleteShadowFinding: () => ({
+    mutate: hoisted.deleteAgent,
+    isPending: false,
+  }),
+  useDeleteShadowFindings: () => ({
+    mutate: hoisted.deleteAll,
+    isPending: false,
+  }),
+  useShadowSummary: () => ({
+    data: hoisted.summary,
+    isLoading: false,
+    error: null,
+  }),
   useShadowProviders: () => ({
-    data: hoisted.providers.length > 0 ? { providers: hoisted.providers, signals: [] } : undefined,
+    data:
+      hoisted.providers.length > 0
+        ? { providers: hoisted.providers, signals: [] }
+        : undefined,
     isLoading: false,
   }),
   useShadowConnection: () => ({
@@ -267,12 +327,18 @@ vi.mock("@agent-management-platform/api-client", () => ({
     isLoading: false,
     error: hoisted.connectionError,
   }),
-  useCreateShadowConnection: (_org: string | undefined, options?: { silent?: boolean }) => {
+  useCreateShadowConnection: (
+    _org: string | undefined,
+    options?: { silent?: boolean },
+  ) => {
     hoisted.createOptions = options;
     return { mutate: hoisted.createConnection, isPending: false };
   },
   useRefreshShadowConnections: () => hoisted.refreshConnections,
-  useUpdateShadowConnection: () => ({ mutate: hoisted.updateConnection, isPending: false }),
+  useUpdateShadowConnection: () => ({
+    mutate: hoisted.updateConnection,
+    isPending: false,
+  }),
   useShadowConnections: () => ({
     data: { connections: hoisted.connections },
     isLoading: false,
@@ -297,7 +363,9 @@ vi.mock("@agent-management-platform/api-client", () => ({
   useShadowScan: (_org: string | undefined, id: string | undefined) => {
     hoisted.scanIds.push(id);
     const data =
-      hoisted.scanDetail?.id === id ? hoisted.scanDetail : hoisted.scans.find((s) => s.id === id);
+      hoisted.scanDetail?.id === id
+        ? hoisted.scanDetail
+        : hoisted.scans.find((s) => s.id === id);
     return {
       data: id ? data : undefined,
       isLoading: !!id && hoisted.scanLoading,
@@ -326,12 +394,14 @@ vi.mock("@agent-management-platform/api-client", () => ({
   useStartShadowScan: () => ({ mutate: hoisted.start, isPending: false }),
   useDeleteShadowConnection: () => ({ mutate: vi.fn(), isPending: false }),
   useTestShadowConnection: () => ({ mutate: hoisted.test, isPending: false }),
+  useShadowScanDirectUploadEnabled: () => hoisted.directUploadEnabled,
   useCreateShadowRunnerScan: () => ({
     mutate: hoisted.generate,
     reset: hoisted.resetGenerate,
     isPending: false,
   }),
-  isShadowScanActive: (s: string | undefined) => s === "queued" || s === "running",
+  isShadowScanActive: (s: string | undefined) =>
+    s === "queued" || s === "running",
   useTrack: () => ({ track: vi.fn() }),
   ConsoleAction: {},
 }));
@@ -368,8 +438,13 @@ vi.mock("@agent-management-platform/shared-component", async () => {
               ? (searchEmptyState?.title ?? "No results match your search")
               : children,
       ),
-    isListEmpty: ({ isLoading, count }: { isLoading: boolean; count: number }) =>
-      !isLoading && count === 0,
+    isListEmpty: ({
+      isLoading,
+      count,
+    }: {
+      isLoading: boolean;
+      count: number;
+    }) => !isLoading && count === 0,
     formatRelativeTime: () => "2 days ago",
     // Like the real one: it shows code, and its copy button copies copyCode ?? code.
     CodeBlock: ({
@@ -390,7 +465,8 @@ vi.mock("@agent-management-platform/shared-component", async () => {
             {
               type: "button",
               "aria-label": "Copy code",
-              onClick: () => void navigator.clipboard.writeText(copyCode ?? code),
+              onClick: () =>
+                void navigator.clipboard.writeText(copyCode ?? code),
             },
             null,
           ),
@@ -436,11 +512,19 @@ const READ_ONLY = {
 };
 
 /** Renders with every Shadow Agent Discovery permission, or only read when manage is false. */
-const Access = ({ manage = true, children }: { manage?: boolean; children: React.ReactNode }) =>
+const Access = ({
+  manage = true,
+  children,
+}: {
+  manage?: boolean;
+  children: React.ReactNode;
+}) =>
   manage ? (
     <>{children}</>
   ) : (
-    <FeatureManagementProvider featureAccess={READ_ONLY}>{children}</FeatureManagementProvider>
+    <FeatureManagementProvider featureAccess={READ_ONLY}>
+      {children}
+    </FeatureManagementProvider>
   );
 
 function ShowLocation() {
@@ -448,7 +532,10 @@ function ShowLocation() {
   return <div data-testid="location">{`${l.pathname}${l.search}`}</div>;
 }
 
-const router = (ui: React.ReactNode, path = "/org/acme/shadow-agent-discovery") =>
+const router = (
+  ui: React.ReactNode,
+  path = "/org/acme/shadow-agent-discovery",
+) =>
   render(
     <MemoryRouter
       initialEntries={[path]}
@@ -483,6 +570,7 @@ const openSelect = (name: string) => {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  hoisted.directUploadEnabled = true;
   hoisted.findings = [];
   hoisted.findingsError = null;
   hoisted.findingsTotal = undefined;
@@ -507,7 +595,9 @@ beforeEach(() => {
 describe("ShadowAgentDiscovery page", () => {
   it("explains the access needed instead of showing the page", () => {
     router(
-      <FeatureManagementProvider featureAccess={{ ...READ_ONLY, shadow_agent_read: false }}>
+      <FeatureManagementProvider
+        featureAccess={{ ...READ_ONLY, shadow_agent_read: false }}
+      >
         <Routes>
           <Route
             path="/org/:orgId/shadow-agent-discovery/*"
@@ -516,23 +606,36 @@ describe("ShadowAgentDiscovery page", () => {
         </Routes>
       </FeatureManagementProvider>,
     );
-    expect(screen.getByText("You don't have access to Shadow Agent Discovery")).toBeInTheDocument();
+    expect(
+      screen.getByText("You don't have access to Shadow Agent Discovery"),
+    ).toBeInTheDocument();
   });
 
   it("has the Overview, Agents, Sources and Scans tabs", () => {
     page();
-    expect(screen.getByRole("heading", { name: "Shadow Agent Discovery" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Shadow Agent Discovery" }),
+    ).toBeInTheDocument();
     const tabs = screen.getAllByRole("tab").map((t) => t.textContent);
     expect(tabs).toEqual(["Overview", "Agents", "Sources", "Scans"]);
-    expect(screen.queryByRole("tab", { name: "Connections" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("tab", { name: "Findings" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("tab", { name: "Connections" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("tab", { name: "Findings" }),
+    ).not.toBeInTheDocument();
     // Run scan is with the AI platforms on the Sources tab, not on the whole page.
-    expect(screen.queryByRole("button", { name: "Run scan" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Run scan" }),
+    ).not.toBeInTheDocument();
   });
 
   it("opens the Agents tab, filtered by the provider in the URL", () => {
     page("/org/acme/shadow-agent-discovery?tab=agents&provider=bedrock");
-    expect(screen.getByRole("tab", { name: "Agents" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("tab", { name: "Agents" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
     expect(lastQuery()).toMatchObject({ provider: "bedrock" });
   });
 
@@ -553,12 +656,16 @@ describe("ShadowAgentDiscovery page", () => {
       latestScan: scan({ connectionIds: ["c1", "c2"] }),
     };
     page();
-    const button = screen.getByRole("button", { name: "View unmanaged agents" });
+    const button = screen.getByRole("button", {
+      name: "View unmanaged agents",
+    });
     // The slot sits right after the tabs, in the same row.
     expect(button.parentElement?.previousElementSibling).toContainElement(
       screen.getByRole("tablist"),
     );
-    expect(screen.getAllByRole("button", { name: "View unmanaged agents" })).toHaveLength(1);
+    expect(
+      screen.getAllByRole("button", { name: "View unmanaged agents" }),
+    ).toHaveLength(1);
     fireEvent.click(screen.getByRole("tab", { name: "Sources" }));
     expect(
       screen.queryByRole("button", { name: "View unmanaged agents" }),
@@ -580,7 +687,12 @@ describe("OverviewPanel", () => {
   };
 
   it("asks to add a platform first, with the steps to follow", () => {
-    hoisted.summary = { totalFindings: 0, byProvider: {}, onboarded: 0, connections: 0 };
+    hoisted.summary = {
+      totalFindings: 0,
+      byProvider: {},
+      onboarded: 0,
+      connections: 0,
+    };
     router(<OverviewPanel {...props} />);
     expect(screen.getByText("Add a source to start")).toBeInTheDocument();
     for (const step of [
@@ -596,7 +708,12 @@ describe("OverviewPanel", () => {
   });
 
   it("shows the steps until the first scan, with no platform rows", () => {
-    hoisted.summary = { totalFindings: 0, byProvider: {}, onboarded: 0, connections: 1 };
+    hoisted.summary = {
+      totalFindings: 0,
+      byProvider: {},
+      onboarded: 0,
+      connections: 1,
+    };
     router(<OverviewPanel {...props} />);
     expect(screen.getByText("No scan yet.")).toBeInTheDocument();
     expect(screen.getByText("Get started")).toBeInTheDocument();
@@ -605,7 +722,12 @@ describe("OverviewPanel", () => {
   });
 
   it("has no View unmanaged agents before a source is added", () => {
-    hoisted.summary = { totalFindings: 0, byProvider: {}, onboarded: 0, connections: 0 };
+    hoisted.summary = {
+      totalFindings: 0,
+      byProvider: {},
+      onboarded: 0,
+      connections: 0,
+    };
     router(<OverviewPanel {...props} />);
     expect(
       screen.queryByRole("button", { name: "View unmanaged agents" }),
@@ -623,7 +745,9 @@ describe("OverviewPanel", () => {
     router(<OverviewPanel {...props} />);
     expect(screen.getByText("All from GitHub")).toBeInTheDocument();
     expect(screen.queryByText("Agents by source")).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /\d+ agents?$/ })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /\d+ agents?$/ }),
+    ).not.toBeInTheDocument();
   });
 
   it("names no source under a count of 0, when every agent is managed", () => {
@@ -641,7 +765,12 @@ describe("OverviewPanel", () => {
 
   it("finishes Get started when the only agents came from an uploaded file", () => {
     // An upload is not a scan: the summary has agents but no latest scan.
-    hoisted.summary = { totalFindings: 4, byProvider: { custom: 4 }, onboarded: 0, connections: 1 };
+    hoisted.summary = {
+      totalFindings: 4,
+      byProvider: { custom: 4 },
+      onboarded: 0,
+      connections: 1,
+    };
     router(<OverviewPanel {...props} />);
     expect(screen.queryByText("No scan yet.")).not.toBeInTheDocument();
     expect(
@@ -680,12 +809,16 @@ describe("OverviewPanel", () => {
     ]);
     expect(screen.getByText("Agents by source")).toBeInTheDocument();
     expect(screen.queryByText(/^All from /)).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Amazon Bedrock, 2 agents" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Amazon Bedrock, 2 agents" }),
+    );
     expect(props.onOpenAgents).toHaveBeenCalledWith("bedrock");
     // The agents themselves are listed in the Agents tab, every source at once.
     // Rendered alone, the panel shows the button above the stats, with no icon.
     props.onOpenAgents.mockClear();
-    const viewAgents = screen.getByRole("button", { name: "View unmanaged agents" });
+    const viewAgents = screen.getByRole("button", {
+      name: "View unmanaged agents",
+    });
     expect(viewAgents.querySelector("svg")).toBeNull();
     fireEvent.click(viewAgents);
     expect(props.onOpenAgents).toHaveBeenCalledWith();
@@ -713,8 +846,18 @@ describe("FindingsTab", () => {
         linkedProject: "default",
         linkedAgent: "triage",
         foundBy: [
-          { findingId: "f2", connectionId: "c2", connectionName: "AWS prod", present: true },
-          { findingId: "f3", connectionId: "c3", connectionName: "AWS audit", present: true },
+          {
+            findingId: "f2",
+            connectionId: "c2",
+            connectionName: "AWS prod",
+            present: true,
+          },
+          {
+            findingId: "f3",
+            connectionId: "c3",
+            connectionName: "AWS audit",
+            present: true,
+          },
         ],
       }),
     ];
@@ -723,8 +866,16 @@ describe("FindingsTab", () => {
         <FindingsTab orgName="acme" />
       </Access>,
     );
-    const headers = screen.getAllByRole("columnheader").map((h) => h.textContent);
-    expect(headers).toEqual(["Agent", "Source", "Connector", "Last seen", "Status"]);
+    const headers = screen
+      .getAllByRole("columnheader")
+      .map((h) => h.textContent);
+    expect(headers).toEqual([
+      "Agent",
+      "Source",
+      "Connector",
+      "Last seen",
+      "Status",
+    ]);
     expect(lastQuery()).toMatchObject({ onboarded: "false" });
     expect(screen.getByText("Support Bot")).toBeInTheDocument();
     // The second line is the type only; the scope, state and IDs are on the agent's page.
@@ -742,9 +893,24 @@ describe("FindingsTab", () => {
 
   it("shows the platform ID of distinct agents that share a name", () => {
     hoisted.findings = [
-      finding({ id: "a", externalId: "agent_one", displayName: "Docs", scope: "proj_1" }),
-      finding({ id: "b", externalId: "agent_two", displayName: "Docs", scope: "proj_1" }),
-      finding({ id: "c", externalId: "agent_three", displayName: "Other", scope: "proj_1" }),
+      finding({
+        id: "a",
+        externalId: "agent_one",
+        displayName: "Docs",
+        scope: "proj_1",
+      }),
+      finding({
+        id: "b",
+        externalId: "agent_two",
+        displayName: "Docs",
+        scope: "proj_1",
+      }),
+      finding({
+        id: "c",
+        externalId: "agent_three",
+        displayName: "Other",
+        scope: "proj_1",
+      }),
     ];
     router(<FindingsTab orgName="acme" />);
     expect(screen.getByText(/· agent_one$/)).toBeInTheDocument();
@@ -757,13 +923,22 @@ describe("FindingsTab", () => {
       id: string,
       displayName: string,
       reviewedBy: ShadowFindingSummary["reviewedBy"],
-    ) => finding({ id, displayName, provider: "github", kind: "code_agent", externalId: id, reviewedBy });
+    ) =>
+      finding({
+        id,
+        displayName,
+        provider: "github",
+        kind: "code_agent",
+        externalId: id,
+        reviewedBy,
+      });
     hoisted.findings = [
       code("a", "triage", "ai_review"),
       code("c", "router", "rules"),
     ];
     router(<FindingsTab orgName="acme" />);
-    const row = (name: string) => screen.getByText(name).closest("tr") as HTMLElement;
+    const row = (name: string) =>
+      screen.getByText(name).closest("tr") as HTMLElement;
     expect(within(row("triage")).getByText("AI")).toBeInTheDocument();
     expect(within(row("router")).queryByText("AI")).not.toBeInTheDocument();
     expect(screen.queryByText(/can make mistakes/)).not.toBeInTheDocument();
@@ -781,20 +956,37 @@ describe("FindingsTab", () => {
         <FindingsTab orgName="acme" />
       </Access>,
     );
-    expect(screen.queryByRole("button", { name: "Delete all" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Delete Support Bot" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Delete all" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Delete Support Bot" }),
+    ).not.toBeInTheDocument();
     unmount();
     router(<FindingsTab orgName="acme" scanId="s1" />);
-    expect(screen.queryByRole("button", { name: "Delete all" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Delete Support Bot" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Delete all" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Delete Support Bot" }),
+    ).not.toBeInTheDocument();
   });
 
   it("deletes one agent after confirming, without opening it", () => {
     hoisted.findings = [finding()];
     router(<FindingsTab orgName="acme" />);
-    const headers = screen.getAllByRole("columnheader").map((h) => h.textContent);
+    const headers = screen
+      .getAllByRole("columnheader")
+      .map((h) => h.textContent);
     // The delete column has no title; each row keeps its delete button.
-    expect(headers).toEqual(["Agent", "Source", "Connector", "Last seen", "Status", ""]);
+    expect(headers).toEqual([
+      "Agent",
+      "Source",
+      "Connector",
+      "Last seen",
+      "Status",
+      "",
+    ]);
     fireEvent.click(screen.getByRole("button", { name: "Delete Support Bot" }));
     expect(screen.getByTestId("location")).toHaveTextContent("/");
     expect(screen.getByTestId("location")).not.toHaveTextContent("/agents/");
@@ -813,8 +1005,12 @@ describe("FindingsTab", () => {
     fireEvent.click(screen.getByRole("button", { name: "Delete all" }));
     const opts = hoisted.addConfirmation.mock.calls[0][0];
     expect(opts.title).toBe("Delete all unmanaged agents?");
-    expect(opts.description).toContain("for every connector, whatever the filters show");
-    expect(opts.description).toContain("including the agents their platforms no longer list");
+    expect(opts.description).toContain(
+      "for every connector, whatever the filters show",
+    );
+    expect(opts.description).toContain(
+      "including the agents their platforms no longer list",
+    );
     expect(opts.description).toContain("Connectors and scan history are kept");
     expect(opts.confirmButtonText).toBe("Delete all");
     expect(hoisted.deleteAll).not.toHaveBeenCalled();
@@ -853,13 +1049,27 @@ describe("FindingsTab", () => {
       "GitHub",
     ]);
     fireEvent.click(screen.getByRole("option", { name: "Microsoft Foundry" }));
-    expect(lastQuery()).toMatchObject({ provider: "foundry", offset: 0, onboarded: "false" });
-    expect(openSelect("Management")).toEqual(["All agents", "Unmanaged", "Managed"]);
+    expect(lastQuery()).toMatchObject({
+      provider: "foundry",
+      offset: 0,
+      onboarded: "false",
+    });
+    expect(openSelect("Management")).toEqual([
+      "All agents",
+      "Unmanaged",
+      "Managed",
+    ]);
     fireEvent.click(screen.getByRole("option", { name: "All agents" }));
-    expect(lastQuery()).toMatchObject({ provider: "foundry", onboarded: undefined });
+    expect(lastQuery()).toMatchObject({
+      provider: "foundry",
+      onboarded: undefined,
+    });
     openSelect("Management");
     fireEvent.click(screen.getByRole("option", { name: "Managed" }));
-    expect(lastQuery()).toMatchObject({ provider: "foundry", onboarded: "true" });
+    expect(lastQuery()).toMatchObject({
+      provider: "foundry",
+      onboarded: "true",
+    });
   });
 
   it("pages the agents on the server, back to the first page when a filter changes", () => {
@@ -883,13 +1093,17 @@ describe("FindingsTab", () => {
   it("does not say there are no agents while an emptied page gives way to the one before", () => {
     hoisted.findingsTotal = 120;
     router(<FindingsTab orgName="acme" />);
-    expect(screen.queryByText("No unmanaged agents yet")).not.toBeInTheDocument();
+    expect(
+      screen.queryByText("No unmanaged agents yet"),
+    ).not.toBeInTheDocument();
   });
 
   it("shows no pager when every agent fits on the smallest page", () => {
     hoisted.findings = [finding()];
     router(<FindingsTab orgName="acme" />);
-    expect(screen.queryByRole("button", { name: "Go to next page" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Go to next page" }),
+    ).not.toBeInTheDocument();
   });
 
   it("shows the empty state, not an error, when there are no agents", () => {
@@ -901,7 +1115,9 @@ describe("FindingsTab", () => {
     hoisted.findingsError = new Error("boom");
     router(<FindingsTab orgName="acme" />);
     expect(screen.getByText(/Couldn't load the agents/)).toBeInTheDocument();
-    expect(screen.queryByText("No unmanaged agents yet")).not.toBeInTheDocument();
+    expect(
+      screen.queryByText("No unmanaged agents yet"),
+    ).not.toBeInTheDocument();
   });
 });
 
@@ -928,7 +1144,10 @@ describe("RunScanButton", () => {
     expect(screen.getByRole("button", { name: "Start scan" })).toBeDisabled();
     fireEvent.click(screen.getByLabelText("AWS prod · Amazon Bedrock"));
     fireEvent.click(screen.getByRole("button", { name: "Start scan" }));
-    expect(hoisted.start).toHaveBeenCalledWith({ connectionIds: ["c2"] }, expect.anything());
+    expect(hoisted.start).toHaveBeenCalledWith(
+      { connectionIds: ["c2"] },
+      expect.anything(),
+    );
   });
 
   it("counts only the connectors a scan calls, not the source code repositories", () => {
@@ -955,7 +1174,9 @@ describe("RunScanButton", () => {
       latestScan: scan({ status: "running" }),
     };
     const { unmount } = router(<RunScanButton orgName="acme" />);
-    expect(screen.getByRole("button", { name: "Scan running…" })).toBeDisabled();
+    expect(
+      screen.getByRole("button", { name: "Scan running…" }),
+    ).toBeDisabled();
     unmount();
     hoisted.summary = undefined;
     hoisted.connections = [];
@@ -963,12 +1184,16 @@ describe("RunScanButton", () => {
     expect(screen.getByRole("button", { name: "Run scan" })).toBeDisabled();
     unmountEmpty();
     // Source code repositories are scanned by the scan command, not by Run scan.
-    hoisted.connections = [connection({ id: "c2", name: "Repos", provider: "github" })];
+    hoisted.connections = [
+      connection({ id: "c2", name: "Repos", provider: "github" }),
+    ];
     const { unmount: unmountRepos } = router(<RunScanButton orgName="acme" />);
     expect(screen.getByRole("button", { name: "Run scan" })).toBeDisabled();
     unmountRepos();
     // Inventory agents come from uploaded files, not from Run scan.
-    hoisted.connections = [connection({ id: "c3", name: "Inventory", provider: "custom" })];
+    hoisted.connections = [
+      connection({ id: "c3", name: "Inventory", provider: "custom" }),
+    ];
     router(<RunScanButton orgName="acme" />);
     expect(screen.getByRole("button", { name: "Run scan" })).toBeDisabled();
   });
@@ -991,7 +1216,10 @@ describe("RunScanButton", () => {
 
 describe("ConnectionsTab (Platforms)", () => {
   const renderTab = (path?: string) =>
-    router(<ConnectionsTab orgName="acme" onAdd={vi.fn()} onEdit={vi.fn()} />, path);
+    router(
+      <ConnectionsTab orgName="acme" onAdd={vi.fn()} onEdit={vi.fn()} />,
+      path,
+    );
   const subTabs = () =>
     within(screen.getByRole("tablist", { name: "Source types" }))
       .getAllByRole("tab")
@@ -1004,54 +1232,74 @@ describe("ConnectionsTab (Platforms)", () => {
         id: "c2",
         name: "Repos",
         provider: "github",
-        settings: { organization: "acme", allRepositories: true, privateRepositories: true },
+        settings: {
+          organization: "acme",
+          allRepositories: true,
+          privateRepositories: true,
+        },
       }),
     ];
     renderTab();
-    expect(screen.getByRole("button", { name: "Add source" })).toBeInTheDocument();
-    expect(subTabs()).toEqual(["AI platforms (1)", "Source code (1)", "Inventory"]);
-    expect(screen.getByRole("tab", { name: "AI platforms (1)" })).toHaveAttribute(
-      "aria-selected",
-      "true",
-    );
+    expect(
+      screen.getByRole("button", { name: "Add source" }),
+    ).toBeInTheDocument();
+    expect(subTabs()).toEqual([
+      "AI platforms (1)",
+      "Source code (1)",
+      "Inventory",
+    ]);
+    expect(
+      screen.getByRole("tab", { name: "AI platforms (1)" }),
+    ).toHaveAttribute("aria-selected", "true");
     // One table at a time: the AI platforms', not the repositories'.
     const ai = screen.getByRole("table");
-    expect(within(ai).getAllByRole("columnheader").map((h) => h.textContent)).toEqual([
-      "Name",
-      "Source",
-      "Last test",
-      "Created",
-      "",
-    ]);
+    expect(
+      within(ai)
+        .getAllByRole("columnheader")
+        .map((h) => h.textContent),
+    ).toEqual(["Name", "Source", "Last test", "Created", ""]);
     expect(screen.queryByText("Repos")).not.toBeInTheDocument();
     // Run scan is on the AI platforms sub-tab only.
     const runScan = screen.getByRole("button", { name: "Run scan" });
-    expect(runScan.compareDocumentPosition(ai) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(
+      runScan.compareDocumentPosition(ai) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
     expect(screen.getAllByRole("button", { name: "Run scan" })).toHaveLength(1);
     fireEvent.click(screen.getByRole("button", { name: "Scan OpenAI prod" }));
-    expect(hoisted.start).toHaveBeenCalledWith({ connectionIds: ["c1"] }, expect.anything());
+    expect(hoisted.start).toHaveBeenCalledWith(
+      { connectionIds: ["c1"] },
+      expect.anything(),
+    );
 
     fireEvent.click(screen.getByRole("tab", { name: "Source code (1)" }));
     const source = screen.getByRole("table");
-    expect(within(source).getAllByRole("columnheader").map((h) => h.textContent)).toEqual([
-      "Name",
-      "Source",
-      "What it scans",
-      "Created",
-      "",
-    ]);
-    expect(within(source).getByText("acme · All repositories · Private and public")).toBeInTheDocument();
+    expect(
+      within(source)
+        .getAllByRole("columnheader")
+        .map((h) => h.textContent),
+    ).toEqual(["Name", "Source", "What it scans", "Created", ""]);
+    expect(
+      within(source).getByText("acme · All repositories · Private and public"),
+    ).toBeInTheDocument();
     expect(
       screen.getByText(
         "Scanned by a command you run on your machine. No token is stored in Agent Manager.",
       ),
     ).toBeInTheDocument();
     expect(screen.queryByText("OpenAI prod")).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Run scan" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Run scan" }),
+    ).not.toBeInTheDocument();
     // A source host has no credential to test and no cloud scan.
-    expect(screen.queryByRole("button", { name: "Scan Repos" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Test Repos" })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Edit Repos" })).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Scan Repos" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Test Repos" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Edit Repos" }),
+    ).toBeInTheDocument();
   });
 
   it("keeps the chosen sub-tab in the URL, with the page's other params", () => {
@@ -1060,17 +1308,27 @@ describe("ConnectionsTab (Platforms)", () => {
       connection({ id: "c2", name: "Repos", provider: "github" }),
       connection({ id: "c3", name: "Inventory", provider: "custom" }),
     ];
-    const { unmount } = renderTab("/org/acme/shadow-agent-discovery?tab=platforms");
+    const { unmount } = renderTab(
+      "/org/acme/shadow-agent-discovery?tab=platforms",
+    );
     // The default sub-tab is not written to the URL.
     expect(screen.getByTestId("location")).not.toHaveTextContent("type=");
     fireEvent.click(screen.getByRole("tab", { name: "Source code (1)" }));
-    expect(screen.getByTestId("location")).toHaveTextContent("?tab=platforms&type=code");
+    expect(screen.getByTestId("location")).toHaveTextContent(
+      "?tab=platforms&type=code",
+    );
     fireEvent.click(screen.getByRole("tab", { name: "Inventory" }));
-    expect(screen.getByTestId("location")).toHaveTextContent("?tab=platforms&type=inventory");
+    expect(screen.getByTestId("location")).toHaveTextContent(
+      "?tab=platforms&type=inventory",
+    );
     expect(screen.getByText("Inventory file")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("tab", { name: "AI platforms (1)" }));
-    expect(screen.getByTestId("location")).toHaveTextContent("?tab=platforms&type=ai");
-    expect(within(screen.getByRole("table")).getByText("OpenAI prod")).toBeInTheDocument();
+    expect(screen.getByTestId("location")).toHaveTextContent(
+      "?tab=platforms&type=ai",
+    );
+    expect(
+      within(screen.getByRole("table")).getByText("OpenAI prod"),
+    ).toBeInTheDocument();
     unmount();
     // A link to a sub-tab opens it.
     renderTab("/org/acme/shadow-agent-discovery?tab=platforms&type=inventory");
@@ -1087,21 +1345,23 @@ describe("ConnectionsTab (Platforms)", () => {
       connection({ id: "c3", name: "Inventory", provider: "custom" }),
     ];
     const { unmount } = renderTab();
-    expect(screen.getByRole("tab", { name: "Source code (1)" })).toHaveAttribute(
-      "aria-selected",
-      "true",
-    );
-    expect(within(screen.getByRole("table")).getByText("Repos")).toBeInTheDocument();
+    expect(
+      screen.getByRole("tab", { name: "Source code (1)" }),
+    ).toHaveAttribute("aria-selected", "true");
+    expect(
+      within(screen.getByRole("table")).getByText("Repos"),
+    ).toBeInTheDocument();
     unmount();
     const unknown = renderTab(
       "/org/acme/shadow-agent-discovery?tab=platforms&type=agents",
     );
-    expect(screen.getByRole("tab", { name: "Source code (1)" })).toHaveAttribute(
-      "aria-selected",
-      "true",
-    );
+    expect(
+      screen.getByRole("tab", { name: "Source code (1)" }),
+    ).toHaveAttribute("aria-selected", "true");
     unknown.unmount();
-    hoisted.connections = [connection({ id: "c3", name: "Inventory", provider: "custom" })];
+    hoisted.connections = [
+      connection({ id: "c3", name: "Inventory", provider: "custom" }),
+    ];
     renderTab();
     expect(screen.getByRole("tab", { name: "Inventory" })).toHaveAttribute(
       "aria-selected",
@@ -1110,7 +1370,10 @@ describe("ConnectionsTab (Platforms)", () => {
   });
 
   it("keeps the sub-tab it opened when a source is deleted", () => {
-    hoisted.connections = [connection(), connection({ id: "c2", name: "Repos", provider: "github" })];
+    hoisted.connections = [
+      connection(),
+      connection({ id: "c2", name: "Repos", provider: "github" }),
+    ];
     const tree = () => (
       <MemoryRouter
         initialEntries={["/org/acme/shadow-agent-discovery?tab=platforms"]}
@@ -1120,17 +1383,17 @@ describe("ConnectionsTab (Platforms)", () => {
       </MemoryRouter>
     );
     const { rerender } = render(tree());
-    expect(screen.getByRole("tab", { name: "AI platforms (1)" })).toHaveAttribute(
-      "aria-selected",
-      "true",
-    );
+    expect(
+      screen.getByRole("tab", { name: "AI platforms (1)" }),
+    ).toHaveAttribute("aria-selected", "true");
     // The only AI platform is deleted: the view stays on AI platforms, now empty.
-    hoisted.connections = [connection({ id: "c2", name: "Repos", provider: "github" })];
+    hoisted.connections = [
+      connection({ id: "c2", name: "Repos", provider: "github" }),
+    ];
     rerender(tree());
-    expect(screen.getByRole("tab", { name: "AI platforms (0)" })).toHaveAttribute(
-      "aria-selected",
-      "true",
-    );
+    expect(
+      screen.getByRole("tab", { name: "AI platforms (0)" }),
+    ).toHaveAttribute("aria-selected", "true");
     expect(screen.getByText("No AI platforms added")).toBeInTheDocument();
   });
 
@@ -1140,8 +1403,12 @@ describe("ConnectionsTab (Platforms)", () => {
     fireEvent.change(screen.getByPlaceholderText("Search connectors"), {
       target: { value: "zzz" },
     });
-    expect(screen.getByText("No connectors match your search")).toBeInTheDocument();
-    expect(screen.getAllByRole("button", { name: "Add source" })).toHaveLength(1);
+    expect(
+      screen.getByText("No connectors match your search"),
+    ).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: "Add source" })).toHaveLength(
+      1,
+    );
   });
 
   it("shows all three sub-tabs, with an empty state and Add source on an empty one", () => {
@@ -1150,46 +1417,80 @@ describe("ConnectionsTab (Platforms)", () => {
     const { unmount } = router(
       <ConnectionsTab orgName="acme" onAdd={onAdd} onEdit={vi.fn()} />,
     );
-    expect(subTabs()).toEqual(["AI platforms (1)", "Source code (0)", "Inventory"]);
+    expect(subTabs()).toEqual([
+      "AI platforms (1)",
+      "Source code (0)",
+      "Inventory",
+    ]);
     fireEvent.click(screen.getByRole("tab", { name: "Source code (0)" }));
     expect(screen.queryByRole("table")).not.toBeInTheDocument();
-    expect(screen.getByText("No source code repositories added")).toBeInTheDocument();
+    expect(
+      screen.getByText("No source code repositories added"),
+    ).toBeInTheDocument();
     // One create button on screen: the empty state's, not the toolbar's.
-    expect(screen.getAllByRole("button", { name: "Add source" })).toHaveLength(1);
+    expect(screen.getAllByRole("button", { name: "Add source" })).toHaveLength(
+      1,
+    );
     fireEvent.click(screen.getByRole("button", { name: "Add source" }));
     expect(onAdd).toHaveBeenCalledTimes(1);
     // The search stays: it finds the sources of the other sub-tabs.
-    expect(screen.getByPlaceholderText("Search connectors")).toBeInTheDocument();
+    expect(
+      screen.getByPlaceholderText("Search connectors"),
+    ).toBeInTheDocument();
     // The Inventory sub-tab has no empty state and no Add source: only its upload area.
     fireEvent.click(screen.getByRole("tab", { name: "Inventory" }));
     expect(screen.getByText("Inventory file")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Add source" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Add source" }),
+    ).not.toBeInTheDocument();
     // A sub-tab with sources has Add source in the toolbar again.
     fireEvent.click(screen.getByRole("tab", { name: "AI platforms (1)" }));
     expect(screen.getByRole("table")).toBeInTheDocument();
-    expect(screen.getAllByRole("button", { name: "Add source" })).toHaveLength(1);
+    expect(screen.getAllByRole("button", { name: "Add source" })).toHaveLength(
+      1,
+    );
     unmount();
     // Without the manage permission, the empty state offers nothing to add.
     router(
-      <Access manage={false}><ConnectionsTab orgName="acme" onAdd={vi.fn()} onEdit={vi.fn()} /></Access>,
+      <Access manage={false}>
+        <ConnectionsTab orgName="acme" onAdd={vi.fn()} onEdit={vi.fn()} />
+      </Access>,
       "/org/acme/shadow-agent-discovery?type=code",
     );
-    expect(screen.getByText("No source code repositories added")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Add source" })).not.toBeInTheDocument();
+    expect(
+      screen.getByText("No source code repositories added"),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Add source" }),
+    ).not.toBeInTheDocument();
   });
 
   it("offers one Add source and no search when the org has no sources", () => {
     renderTab();
-    expect(subTabs()).toEqual(["AI platforms (0)", "Source code (0)", "Inventory"]);
+    expect(subTabs()).toEqual([
+      "AI platforms (0)",
+      "Source code (0)",
+      "Inventory",
+    ]);
     expect(screen.getByText("No AI platforms added")).toBeInTheDocument();
     // Only the empty state's Add source, and nothing to search.
-    expect(screen.getAllByRole("button", { name: "Add source" })).toHaveLength(1);
-    expect(screen.queryByPlaceholderText("Search connectors")).not.toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: "Add source" })).toHaveLength(
+      1,
+    );
+    expect(
+      screen.queryByPlaceholderText("Search connectors"),
+    ).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("tab", { name: "Source code (0)" }));
-    expect(screen.getByText("No source code repositories added")).toBeInTheDocument();
-    expect(screen.getAllByRole("button", { name: "Add source" })).toHaveLength(1);
+    expect(
+      screen.getByText("No source code repositories added"),
+    ).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: "Add source" })).toHaveLength(
+      1,
+    );
     fireEvent.click(screen.getByRole("tab", { name: "Inventory" }));
-    expect(screen.queryByRole("button", { name: "Add source" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Add source" }),
+    ).not.toBeInTheDocument();
   });
 
   it("counts the search's matches on each sub-tab, and says when the open one has none", () => {
@@ -1200,21 +1501,43 @@ describe("ConnectionsTab (Platforms)", () => {
       connection({ id: "c4", name: "HR inventory", provider: "custom" }),
     ];
     renderTab();
-    expect(subTabs()).toEqual(["AI platforms (2)", "Source code (1)", "Inventory"]);
+    expect(subTabs()).toEqual([
+      "AI platforms (2)",
+      "Source code (1)",
+      "Inventory",
+    ]);
     const search = screen.getByPlaceholderText("Search connectors");
     fireEvent.change(search, { target: { value: "prod" } });
-    expect(subTabs()).toEqual(["AI platforms (2)", "Source code (1)", "Inventory"]);
+    expect(subTabs()).toEqual([
+      "AI platforms (2)",
+      "Source code (1)",
+      "Inventory",
+    ]);
     fireEvent.change(search, { target: { value: "repos" } });
-    expect(subTabs()).toEqual(["AI platforms (0)", "Source code (1)", "Inventory"]);
+    expect(subTabs()).toEqual([
+      "AI platforms (0)",
+      "Source code (1)",
+      "Inventory",
+    ]);
     expect(screen.queryByRole("table")).not.toBeInTheDocument();
-    expect(screen.getByText("No AI platforms match your search")).toBeInTheDocument();
-    expect(screen.getByText("Your search matches sources on the other tabs.")).toBeInTheDocument();
+    expect(
+      screen.getByText("No AI platforms match your search"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("Your search matches sources on the other tabs."),
+    ).toBeInTheDocument();
     fireEvent.click(screen.getByRole("tab", { name: "Source code (1)" }));
-    expect(within(screen.getByRole("table")).getByText("Prod repos")).toBeInTheDocument();
+    expect(
+      within(screen.getByRole("table")).getByText("Prod repos"),
+    ).toBeInTheDocument();
     // No match anywhere: the search's own empty state, with no sub-tabs.
     fireEvent.change(search, { target: { value: "nothing like it" } });
-    expect(screen.getByText("No connectors match your search")).toBeInTheDocument();
-    expect(screen.queryByRole("tablist", { name: "Source types" })).not.toBeInTheDocument();
+    expect(
+      screen.getByText("No connectors match your search"),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("tablist", { name: "Source types" }),
+    ).not.toBeInTheDocument();
   });
 
   it("clears the search on the Inventory sub-tab, which has no search box", () => {
@@ -1226,10 +1549,20 @@ describe("ConnectionsTab (Platforms)", () => {
     fireEvent.change(screen.getByPlaceholderText("Search connectors"), {
       target: { value: "repos" },
     });
-    expect(subTabs()).toEqual(["AI platforms (0)", "Source code (1)", "Inventory"]);
+    expect(subTabs()).toEqual([
+      "AI platforms (0)",
+      "Source code (1)",
+      "Inventory",
+    ]);
     fireEvent.click(screen.getByRole("tab", { name: "Inventory" }));
-    expect(screen.queryByPlaceholderText("Search connectors")).not.toBeInTheDocument();
-    expect(subTabs()).toEqual(["AI platforms (1)", "Source code (1)", "Inventory"]);
+    expect(
+      screen.queryByPlaceholderText("Search connectors"),
+    ).not.toBeInTheDocument();
+    expect(subTabs()).toEqual([
+      "AI platforms (1)",
+      "Source code (1)",
+      "Inventory",
+    ]);
     fireEvent.click(screen.getByRole("tab", { name: "AI platforms (1)" }));
     expect(screen.getByPlaceholderText("Search connectors")).toHaveValue("");
   });
@@ -1240,36 +1573,51 @@ describe("ConnectionsTab (Platforms)", () => {
       connection({ id: "c3", name: "Inventory", provider: "custom" }),
     ];
     renderTab();
-    expect(screen.queryByRole("button", { name: "Run scan" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Run scan" }),
+    ).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("tab", { name: "Inventory" }));
-    expect(screen.queryByRole("button", { name: "Run scan" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Run scan" }),
+    ).not.toBeInTheDocument();
     // No AI platform: nothing to scan, so the empty sub-tab has no Run scan either.
     fireEvent.click(screen.getByRole("tab", { name: "AI platforms (0)" }));
     expect(screen.getByText("No AI platforms added")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Run scan" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Run scan" }),
+    ).not.toBeInTheDocument();
   });
 
   it("opens Generate command from a source code repository row", () => {
-    hoisted.connections = [connection({ id: "c2", name: "Repos", provider: "github" })];
+    hoisted.connections = [
+      connection({ id: "c2", name: "Repos", provider: "github" }),
+    ];
     renderTab();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Generate command for Repos" }));
-    expect(screen.getByRole("dialog")).toHaveTextContent("Generate scan command: Repos");
+    fireEvent.click(
+      screen.getByRole("button", { name: "Generate command for Repos" }),
+    );
+    expect(screen.getByRole("dialog")).toHaveTextContent(
+      "Generate scan command: Repos",
+    );
   });
 
   it("pages each table in the browser, back to the first page on a search", () => {
     hoisted.connections = Array.from({ length: 12 }, (_, i) =>
-      connection({ id: `c${i}`, name: `OpenAI ${String(i + 1).padStart(2, "0")}` }),
+      connection({
+        id: `c${i}`,
+        name: `OpenAI ${String(i + 1).padStart(2, "0")}`,
+      }),
     );
     renderTab();
-    const rowsOf = () => within(screen.getByRole("table")).getAllByRole("row").slice(1);
+    const rowsOf = () =>
+      within(screen.getByRole("table")).getAllByRole("row").slice(1);
     expect(rowsOf()).toHaveLength(10);
     expect(screen.getByText("1–10 of 12")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Go to next page" }));
-    expect(rowsOf().map((r) => within(r).getByText(/^OpenAI \d+$/).textContent)).toEqual([
-      "OpenAI 11",
-      "OpenAI 12",
-    ]);
+    expect(
+      rowsOf().map((r) => within(r).getByText(/^OpenAI \d+$/).textContent),
+    ).toEqual(["OpenAI 11", "OpenAI 12"]);
     fireEvent.change(screen.getByPlaceholderText("Search connectors"), {
       target: { value: "OpenAI" },
     });
@@ -1282,7 +1630,9 @@ describe("ConnectionsTab (Platforms)", () => {
       connection({ id: `c${i}`, name: `OpenAI ${i}` }),
     );
     const ui = () => (
-      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+      <MemoryRouter
+        future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
+      >
         <ConnectionsTab orgName="acme" onAdd={vi.fn()} onEdit={vi.fn()} />
       </MemoryRouter>
     );
@@ -1291,8 +1641,12 @@ describe("ConnectionsTab (Platforms)", () => {
     const all = hoisted.connections;
     hoisted.connections = all.slice(0, 3);
     rerender(ui());
-    expect(within(screen.getByRole("table")).getAllByRole("row").slice(1)).toHaveLength(3);
-    expect(screen.queryByRole("button", { name: "Go to next page" })).not.toBeInTheDocument();
+    expect(
+      within(screen.getByRole("table")).getAllByRole("row").slice(1),
+    ).toHaveLength(3);
+    expect(
+      screen.queryByRole("button", { name: "Go to next page" }),
+    ).not.toBeInTheDocument();
     // Growing back stays on the first page, not the page shown before.
     hoisted.connections = all;
     rerender(ui());
@@ -1309,11 +1663,16 @@ describe("ConnectionsTab (Platforms)", () => {
       latestScan: scan({ status: "queued" }),
     };
     renderTab();
-    expect(screen.getByRole("button", { name: "Scan OpenAI prod" })).toBeDisabled();
+    expect(
+      screen.getByRole("button", { name: "Scan OpenAI prod" }),
+    ).toBeDisabled();
   });
 
   it("says which connector a running scan covers, marks its row and links to the scan", () => {
-    hoisted.connections = [connection(), connection({ id: "c2", name: "AWS prod", provider: "bedrock" })];
+    hoisted.connections = [
+      connection(),
+      connection({ id: "c2", name: "AWS prod", provider: "bedrock" }),
+    ];
     hoisted.summary = {
       totalFindings: 0,
       byProvider: {},
@@ -1328,10 +1687,13 @@ describe("ConnectionsTab (Platforms)", () => {
     // Above the sub-tabs, so it shows on each of them.
     const subTabBar = screen.getByRole("tablist", { name: "Source types" });
     expect(
-      notice.compareDocumentPosition(subTabBar) & Node.DOCUMENT_POSITION_FOLLOWING,
+      notice.compareDocumentPosition(subTabBar) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
     fireEvent.click(screen.getByRole("tab", { name: "Inventory" }));
-    expect(screen.getByRole("alert")).toHaveTextContent(/^Scanning OpenAI prod, started/);
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      /^Scanning OpenAI prod, started/,
+    );
     fireEvent.click(within(notice).getByRole("button", { name: "View scan" }));
     expect(screen.getByTestId("location")).toHaveTextContent(
       "/org/acme/shadow-agent-discovery/scans/s1",
@@ -1342,7 +1704,9 @@ describe("ConnectionsTab (Platforms)", () => {
     hoisted.connections = [connection()];
     renderTab();
     fireEvent.click(screen.getByRole("button", { name: "Scan OpenAI prod" }));
-    expect(screen.getByRole("alert")).toHaveTextContent("Starting a scan of OpenAI prod…");
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Starting a scan of OpenAI prod…",
+    );
     expect(screen.getByText("Scanning")).toBeInTheDocument();
   });
 
@@ -1357,13 +1721,19 @@ describe("ConnectionsTab (Platforms)", () => {
     };
     hoisted.start.mockImplementationOnce(
       (_body: unknown, opts: { onSuccess: (s: ShadowScanResponse) => void }) =>
-        opts.onSuccess(scan({ id: "s9", status: "queued", results: [], findingsCount: 0 })),
+        opts.onSuccess(
+          scan({ id: "s9", status: "queued", results: [], findingsCount: 0 }),
+        ),
     );
     renderTab();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Scan OpenAI prod" }));
-    expect(screen.getByRole("alert")).toHaveTextContent(/^Scanning OpenAI prod, started/);
-    expect(screen.getByRole("button", { name: "Scan OpenAI prod" })).toBeDisabled();
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      /^Scanning OpenAI prod, started/,
+    );
+    expect(
+      screen.getByRole("button", { name: "Scan OpenAI prod" }),
+    ).toBeDisabled();
   });
 
   it("says how a scan it saw running ended, until dismissed, and nothing for older scans", () => {
@@ -1377,7 +1747,9 @@ describe("ConnectionsTab (Platforms)", () => {
     });
     hoisted.summary = summary("succeeded");
     const ui = () => (
-      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+      <MemoryRouter
+        future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
+      >
         <ConnectionsTab orgName="acme" onAdd={vi.fn()} onEdit={vi.fn()} />
       </MemoryRouter>
     );
@@ -1391,7 +1763,11 @@ describe("ConnectionsTab (Platforms)", () => {
       "Scan of OpenAI prod finished: 3 agents found.",
     );
     expect(screen.queryByText("Scanning")).not.toBeInTheDocument();
-    fireEvent.click(within(screen.getByRole("alert")).getByRole("button", { name: "Dismiss" }));
+    fireEvent.click(
+      within(screen.getByRole("alert")).getByRole("button", {
+        name: "Dismiss",
+      }),
+    );
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
@@ -1404,14 +1780,18 @@ describe("ConnectionsTab (Platforms)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Delete OpenAI prod" }));
     expect(hoisted.addConfirmation).toHaveBeenLastCalledWith(
       expect.objectContaining({
-        description: expect.stringContaining("every agent this connector found"),
+        description: expect.stringContaining(
+          "every agent this connector found",
+        ),
       }),
     );
     fireEvent.click(screen.getByRole("tab", { name: "Source code (1)" }));
     fireEvent.click(screen.getByRole("button", { name: "Delete Repos" }));
     expect(hoisted.addConfirmation).toHaveBeenLastCalledWith(
       expect.objectContaining({
-        description: expect.stringContaining("Every agent found in these repositories"),
+        description: expect.stringContaining(
+          "Every agent found in these repositories",
+        ),
       }),
     );
   });
@@ -1452,7 +1832,9 @@ describe("ConnectionsTab (Platforms)", () => {
     renderTab();
     const notice = screen.getByRole("alert");
     expect(notice).toHaveTextContent(/^Scanning AWS prod, started/);
-    expect(notice).toHaveTextContent("2 steps done · last: ListKnowledgeBases (Permission denied)");
+    expect(notice).toHaveTextContent(
+      "2 steps done · last: ListKnowledgeBases (Permission denied)",
+    );
     expect(notice).not.toHaveTextContent("connectors done");
   });
 
@@ -1479,12 +1861,20 @@ describe("ConnectionsTab (Platforms)", () => {
       latestScan: scan({ status: "running" }),
     };
     const { unmount } = router(
-      <Access manage={false}><ConnectionsTab orgName="acme" onAdd={vi.fn()} onEdit={vi.fn()} /></Access>,
+      <Access manage={false}>
+        <ConnectionsTab orgName="acme" onAdd={vi.fn()} onEdit={vi.fn()} />
+      </Access>,
     );
-    expect(screen.queryByRole("button", { name: "Cancel scan" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Cancel scan" }),
+    ).not.toBeInTheDocument();
     unmount();
     renderTab();
-    fireEvent.click(within(screen.getByRole("alert")).getByRole("button", { name: "Cancel scan" }));
+    fireEvent.click(
+      within(screen.getByRole("alert")).getByRole("button", {
+        name: "Cancel scan",
+      }),
+    );
     const opts = hoisted.addConfirmation.mock.calls[0][0];
     expect(opts.title).toBe("Cancel this scan?");
     expect(opts.description).toBe(
@@ -1510,7 +1900,9 @@ describe("ConnectionsTab (Platforms)", () => {
       latestScan,
     });
     const ui = () => (
-      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+      <MemoryRouter
+        future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
+      >
         <ConnectionsTab orgName="acme" onAdd={vi.fn()} onEdit={vi.fn()} />
       </MemoryRouter>
     );
@@ -1523,7 +1915,9 @@ describe("ConnectionsTab (Platforms)", () => {
       "Scan of 3 connectors cancelled: 2 agents found before it stopped.",
     );
     expect(notice).not.toHaveTextContent("failed");
-    expect(within(notice).queryByRole("button", { name: "Cancel scan" })).not.toBeInTheDocument();
+    expect(
+      within(notice).queryByRole("button", { name: "Cancel scan" }),
+    ).not.toBeInTheDocument();
   });
 });
 
@@ -1532,12 +1926,21 @@ describe("ScopedKeysChip", () => {
     const { rerender, container } = render(
       <ScopedKeysChip
         provider="openai"
-        secretHints={{ "scopedKeys.a": "x", "scopedKeys.b": "y", apiKey: "sk-a…" }}
+        secretHints={{
+          "scopedKeys.a": "x",
+          "scopedKeys.b": "y",
+          apiKey: "sk-a…",
+        }}
       />,
     );
     expect(screen.getByText("2 project keys")).toBeInTheDocument();
     expect(screen.queryByText(/Admin/)).not.toBeInTheDocument();
-    rerender(<ScopedKeysChip provider="anthropic" secretHints={{ "scopedKeys.w": "x" }} />);
+    rerender(
+      <ScopedKeysChip
+        provider="anthropic"
+        secretHints={{ "scopedKeys.w": "x" }}
+      />,
+    );
     expect(screen.getByText("1 workspace key")).toBeInTheDocument();
     rerender(<ScopedKeysChip provider="bedrock" secretHints={{}} />);
     expect(container).toBeEmptyDOMElement();
@@ -1548,11 +1951,23 @@ describe("ScansTab", () => {
   it("lists scans with the platforms scanned and the agents found", () => {
     hoisted.scans = [scan()];
     router(<ScansTab orgName="acme" />);
-    const headers = screen.getAllByRole("columnheader").map((h) => h.textContent);
-    expect(headers).toEqual(["Started", "Status", "Connectors scanned", "Agents found", ""]);
-    expect(screen.queryByText(/History read|days of history/)).not.toBeInTheDocument();
+    const headers = screen
+      .getAllByRole("columnheader")
+      .map((h) => h.textContent);
+    expect(headers).toEqual([
+      "Started",
+      "Status",
+      "Connectors scanned",
+      "Agents found",
+      "",
+    ]);
+    expect(
+      screen.queryByText(/History read|days of history/),
+    ).not.toBeInTheDocument();
     expect(screen.getAllByText("OpenAI prod").length).toBeGreaterThan(0);
-    fireEvent.click(screen.getByRole("button", { name: /View the scan started/ }));
+    fireEvent.click(
+      screen.getByRole("button", { name: /View the scan started/ }),
+    );
     expect(screen.getByTestId("location")).toHaveTextContent(
       "/org/acme/shadow-agent-discovery/scans/s1",
     );
@@ -1592,11 +2007,21 @@ describe("ScansTab", () => {
   it("has no Upload results or View unmanaged agents above the table, nor Clear scans to view", () => {
     hoisted.scans = [scan()];
     const { unmount } = router(<ScansTab orgName="acme" />);
-    expect(screen.queryByRole("button", { name: "Upload results" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "View unmanaged agents" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Upload results" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "View unmanaged agents" }),
+    ).not.toBeInTheDocument();
     unmount();
-    router(<Access manage={false}><ScansTab orgName="acme" /></Access>);
-    expect(screen.queryByRole("button", { name: "Clear scans" })).not.toBeInTheDocument();
+    router(
+      <Access manage={false}>
+        <ScansTab orgName="acme" />
+      </Access>,
+    );
+    expect(
+      screen.queryByRole("button", { name: "Clear scans" }),
+    ).not.toBeInTheDocument();
   });
 
   it("puts its actions in the slot the page gives, and no search above the table", () => {
@@ -1605,8 +2030,12 @@ describe("ScansTab", () => {
     document.body.appendChild(slot);
     router(<ScansTab orgName="acme" actionsSlot={slot} />);
     const inSlot = within(slot);
-    expect(inSlot.getByRole("button", { name: "Clear scans" })).toBeInTheDocument();
-    expect(screen.getAllByRole("button", { name: "Clear scans" })).toHaveLength(1);
+    expect(
+      inSlot.getByRole("button", { name: "Clear scans" }),
+    ).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: "Clear scans" })).toHaveLength(
+      1,
+    );
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
     slot.remove();
   });
@@ -1617,7 +2046,9 @@ describe("ScansTab", () => {
     fireEvent.click(screen.getByRole("button", { name: "Clear scans" }));
     const opts = hoisted.addConfirmation.mock.calls[0][0];
     expect(opts.title).toBe("Clear all scans?");
-    expect(opts.description).toContain("Unmanaged Agents and their evidence are kept");
+    expect(opts.description).toContain(
+      "Unmanaged Agents and their evidence are kept",
+    );
     opts.onConfirm();
     expect(hoisted.clear).toHaveBeenCalledTimes(1);
   });
@@ -1640,12 +2071,20 @@ describe("ScansTab", () => {
   it("deletes a finished scan from its row after confirming, without opening it", () => {
     hoisted.scans = [scan()];
     router(<ScansTab orgName="acme" />);
-    fireEvent.click(screen.getByRole("button", { name: "Delete the scan started 2 days ago" }));
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Delete the scan started 2 days ago",
+      }),
+    );
     expect(screen.getByTestId("location")).not.toHaveTextContent("/scans/");
     const opts = hoisted.addConfirmation.mock.calls[0][0];
     expect(opts.title).toBe("Delete this scan?");
-    expect(opts.description).toContain("with its call results and its list of agents");
-    expect(opts.description).toContain("Unmanaged Agents and their evidence are kept");
+    expect(opts.description).toContain(
+      "with its call results and its list of agents",
+    );
+    expect(opts.description).toContain(
+      "Unmanaged Agents and their evidence are kept",
+    );
     expect(opts.description).toContain("This can't be undone.");
     expect(opts.confirmButtonText).toBe("Delete scan");
     expect(opts.confirmButtonColor).toBe("error");
@@ -1665,12 +2104,19 @@ describe("ScansTab", () => {
     const { unmount } = router(<ScansTab orgName="acme" />);
     const rows = screen.getAllByRole("row").slice(1);
     const canDelete = rows.map(
-      (r) => !!within(r).queryByRole("button", { name: /Delete the scan started/ }),
+      (r) =>
+        !!within(r).queryByRole("button", { name: /Delete the scan started/ }),
     );
     expect(canDelete).toEqual([false, false, false, true, true]);
     unmount();
-    router(<Access manage={false}><ScansTab orgName="acme" /></Access>);
-    expect(screen.queryByRole("button", { name: /Delete the scan started/ })).toBeNull();
+    router(
+      <Access manage={false}>
+        <ScansTab orgName="acme" />
+      </Access>,
+    );
+    expect(
+      screen.queryByRole("button", { name: /Delete the scan started/ }),
+    ).toBeNull();
   });
 
   it("pages the scans on the server, back to the first page when rows per page change", () => {
@@ -1690,7 +2136,9 @@ describe("ScansTab", () => {
     hoisted.scans = [scan()];
     hoisted.scansTotal = 21;
     const ui = () => (
-      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+      <MemoryRouter
+        future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
+      >
         <ScansTab orgName="acme" />
       </MemoryRouter>
     );
@@ -1714,7 +2162,9 @@ describe("ScansTab", () => {
   it("shows no pager when every scan fits on the smallest page", () => {
     hoisted.scans = [scan()];
     router(<ScansTab orgName="acme" />);
-    expect(screen.queryByRole("button", { name: "Go to next page" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Go to next page" }),
+    ).not.toBeInTheDocument();
   });
 
   it("shows a running scan's progress and cancels it from its row", () => {
@@ -1725,8 +2175,12 @@ describe("ScansTab", () => {
     expect(within(row).getByText("1 of 3 connectors done")).toBeInTheDocument();
     // A queued connector has no name yet: the row counts the connectors.
     expect(within(row).getByText("3 connectors")).toBeInTheDocument();
-    expect(within(row).queryByRole("button", { name: /Upload results/ })).not.toBeInTheDocument();
-    fireEvent.click(within(row).getByRole("button", { name: /Cancel the scan started/ }));
+    expect(
+      within(row).queryByRole("button", { name: /Upload results/ }),
+    ).not.toBeInTheDocument();
+    fireEvent.click(
+      within(row).getByRole("button", { name: /Cancel the scan started/ }),
+    );
     // Cancel does not also open the scan.
     expect(screen.getByTestId("location")).not.toHaveTextContent("/scans/");
     const opts = hoisted.addConfirmation.mock.calls[0][0];
@@ -1739,8 +2193,12 @@ describe("ScansTab", () => {
     hoisted.scans = [scan({ id: "s2", status: "queued", results: [] }), scan()];
     router(<ScansTab orgName="acme" />);
     const [queued, finished] = screen.getAllByRole("row").slice(1);
-    expect(within(finished).queryByRole("button", { name: /Cancel the scan/ })).toBeNull();
-    fireEvent.click(within(queued).getByRole("button", { name: /Cancel the scan started/ }));
+    expect(
+      within(finished).queryByRole("button", { name: /Cancel the scan/ }),
+    ).toBeNull();
+    fireEvent.click(
+      within(queued).getByRole("button", { name: /Cancel the scan started/ }),
+    );
     hoisted.addConfirmation.mock.calls[0][0].onConfirm();
     expect(hoisted.cancel).toHaveBeenCalledWith("s2", expect.anything());
   });
@@ -1751,7 +2209,9 @@ describe("ScansTab", () => {
     const row = screen.getAllByRole("row")[1];
     expect(within(row).getByText("Cancelled")).toBeInTheDocument();
     expect(within(row).queryByText("Failed")).not.toBeInTheDocument();
-    expect(within(row).queryByRole("button", { name: /Cancel the scan/ })).not.toBeInTheDocument();
+    expect(
+      within(row).queryByRole("button", { name: /Cancel the scan/ }),
+    ).not.toBeInTheDocument();
   });
 });
 
@@ -1768,7 +2228,9 @@ describe("ScanProgressCard", () => {
           findingsCount: 2,
           calls: [],
           scannedRepositories: ["acme/api", "acme/web"],
-          failedRepositories: [{ name: "acme/big", message: "clone timed out" }],
+          failedRepositories: [
+            { name: "acme/big", message: "clone timed out" },
+          ],
         },
       ],
     });
@@ -1789,12 +2251,16 @@ describe("ScanProgressCard", () => {
       ],
     });
     render(<ScanProgressCard scan={upload} connections={[]} />);
-    expect(screen.getByText("Inventory file uploaded · 3 agents found.")).toBeInTheDocument();
+    expect(
+      screen.getByText("Inventory file uploaded · 3 agents found."),
+    ).toBeInTheDocument();
   });
 
   it("shows the failed repositories with their reasons", () => {
     render(<ScanProgressCard scan={sourceScan()} connections={[]} />);
-    expect(screen.getByText("Repositories: 2 scanned, 1 failed")).toBeInTheDocument();
+    expect(
+      screen.getByText("Repositories: 2 scanned, 1 failed"),
+    ).toBeInTheDocument();
     const failed = screen.getByRole("list", { name: "Failed repositories" });
     expect(within(failed).getByText("acme/big")).toBeInTheDocument();
     expect(within(failed).getByText("clone timed out")).toBeInTheDocument();
@@ -1803,16 +2269,21 @@ describe("ScanProgressCard", () => {
   it("lists the scanned repositories on request", () => {
     render(<ScanProgressCard scan={sourceScan()} connections={[]} />);
     expect(screen.queryByText("acme/api")).not.toBeInTheDocument();
-    const toggle = screen.getByRole("button", { name: "Show 2 scanned repositories" });
+    const toggle = screen.getByRole("button", {
+      name: "Show 2 scanned repositories",
+    });
     expect(toggle).toHaveAttribute("aria-expanded", "false");
     fireEvent.click(toggle);
     const list = screen.getByRole("list", { name: "Scanned repositories" });
     expect(toggle).toHaveAttribute("aria-controls", list.id);
-    expect(within(list).getAllByRole("listitem").map((l) => l.textContent)).toEqual([
-      "acme/api",
-      "acme/web",
-    ]);
-    fireEvent.click(screen.getByRole("button", { name: "Hide scanned repositories" }));
+    expect(
+      within(list)
+        .getAllByRole("listitem")
+        .map((l) => l.textContent),
+    ).toEqual(["acme/api", "acme/web"]);
+    fireEvent.click(
+      screen.getByRole("button", { name: "Hide scanned repositories" }),
+    );
     expect(screen.queryByText("acme/api")).not.toBeInTheDocument();
   });
 
@@ -1820,11 +2291,15 @@ describe("ScanProgressCard", () => {
     render(
       <ScanProgressCard
         scan={runningScan()}
-        connections={[connection({ id: "c3", name: "Inventory", provider: "custom" })]}
+        connections={[
+          connection({ id: "c3", name: "Inventory", provider: "custom" }),
+        ]}
       />,
     );
     expect(screen.getByText("Inventory")).toBeInTheDocument();
-    expect(screen.getByText("Your inventory · Not started")).toBeInTheDocument();
+    expect(
+      screen.getByText("Your inventory · Not started"),
+    ).toBeInTheDocument();
     expect(screen.queryByText("c3")).not.toBeInTheDocument();
     expect(screen.getByText("Waiting")).toBeInTheDocument();
   });
@@ -1848,8 +2323,12 @@ describe("ScanProgressCard", () => {
     render(<ScanProgressCard scan={finished} connections={[]} />);
     expect(screen.getByText("Progress")).toBeInTheDocument();
     expect(screen.getByText(/3 min 12 s taken$/)).toBeInTheDocument();
-    expect(screen.getByText("1 connector scanned · 3 agents found.")).toBeInTheDocument();
-    expect(screen.getByText("OpenAI · Done · 3 agents found")).toBeInTheDocument();
+    expect(
+      screen.getByText("1 connector scanned · 3 agents found."),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("OpenAI · Done · 3 agents found"),
+    ).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Show 1 step" }));
     const steps = screen.getByRole("list", { name: "Steps done" });
     expect(within(steps).getByText("GET /v1/agents")).toBeInTheDocument();
@@ -1861,7 +2340,9 @@ describe("ScanProgressCard", () => {
     expect(screen.getAllByText("Cancelled")).toHaveLength(3);
     expect(screen.queryByText("cancelled")).not.toBeInTheDocument();
     expect(
-      screen.getByText(/^1 of 3 connectors finished before the scan was cancelled/),
+      screen.getByText(
+        /^1 of 3 connectors finished before the scan was cancelled/,
+      ),
     ).toBeInTheDocument();
   });
 
@@ -1890,7 +2371,9 @@ describe("ScanProgressCard", () => {
     expect(
       screen.getByText("No results were published or uploaded for this scan."),
     ).toBeInTheDocument();
-    expect(screen.getByText("GitHub · Ended without results")).toBeInTheDocument();
+    expect(
+      screen.getByText("GitHub · Ended without results"),
+    ).toBeInTheDocument();
     expect(screen.getByText(message)).toBeInTheDocument();
     expect(screen.queryByText(/Done · 0 agents found/)).not.toBeInTheDocument();
     expect(screen.queryByText("Cancelled")).not.toBeInTheDocument();
@@ -1918,7 +2401,10 @@ describe("ScanFindings (scan page)", () => {
           path="/org/:orgId/shadow-agent-discovery/scans/:scanId"
           element={
             <Access manage={canManage}>
-              <ScanFindings orgName="acme" listPath="/org/acme/shadow-agent-discovery" />
+              <ScanFindings
+                orgName="acme"
+                listPath="/org/acme/shadow-agent-discovery"
+              />
             </Access>
           }
         />
@@ -1927,18 +2413,26 @@ describe("ScanFindings (scan page)", () => {
     );
 
   it("shows a running scan's progress, one row per connector", () => {
-    hoisted.connections = [connection({ id: "c3", name: "Inventory", provider: "custom" })];
+    hoisted.connections = [
+      connection({ id: "c3", name: "Inventory", provider: "custom" }),
+    ];
     hoisted.scanDetail = runningScan();
     scanPage();
     expect(screen.getByText("Progress")).toBeInTheDocument();
-    expect(screen.getByText("1 of 3 connectors done.", { exact: false })).toBeInTheDocument();
+    expect(
+      screen.getByText("1 of 3 connectors done.", { exact: false }),
+    ).toBeInTheDocument();
     expect(screen.getByText(/elapsed$/)).toBeInTheDocument();
-    const rows = within(screen.getByRole("list", { name: "Connectors" })).getAllByRole("listitem");
+    const rows = within(
+      screen.getByRole("list", { name: "Connectors" }),
+    ).getAllByRole("listitem");
     expect(rows).toHaveLength(3);
     const [done, scanning, waiting] = rows;
     expect(within(done).getByText("OpenAI prod")).toBeInTheDocument();
     expect(within(done).getByText("OK")).toBeInTheDocument();
-    expect(within(done).getByText("OpenAI · Done · 2 agents found")).toBeInTheDocument();
+    expect(
+      within(done).getByText("OpenAI · Done · 2 agents found"),
+    ).toBeInTheDocument();
     expect(within(scanning).getByText("Scanning")).toBeInTheDocument();
     expect(
       within(scanning).getByText("Last step: ListAgentRuntimes (5 items)"),
@@ -1967,7 +2461,10 @@ describe("ScanFindings (scan page)", () => {
     expect(hoisted.refreshFindings).not.toHaveBeenCalled();
     // A poll with one more step done: same connectors done.
     const polled = runningScan();
-    polled.results[1].calls = [...polled.results[1].calls, { call: "X", outcome: "ok", items: 1 }];
+    polled.results[1].calls = [
+      ...polled.results[1].calls,
+      { call: "X", outcome: "ok", items: 1 },
+    ];
     hoisted.scanDetail = polled;
     rerender(ui());
     expect(hoisted.refreshFindings).not.toHaveBeenCalled();
@@ -1986,7 +2483,9 @@ describe("ScanFindings (scan page)", () => {
   it("lists the steps a connector finished on request", () => {
     hoisted.scanDetail = runningScan();
     scanPage();
-    expect(screen.queryByRole("list", { name: "Steps done" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("list", { name: "Steps done" }),
+    ).not.toBeInTheDocument();
     const toggle = screen.getByRole("button", { name: "Show 3 steps done" });
     expect(toggle).toHaveAttribute("aria-expanded", "false");
     fireEvent.click(toggle);
@@ -1999,7 +2498,9 @@ describe("ScanFindings (scan page)", () => {
   it("cancels a running scan after confirming, only with the manage permission", () => {
     hoisted.scanDetail = runningScan();
     const { unmount } = scanPage(false);
-    expect(screen.queryByRole("button", { name: "Cancel scan" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Cancel scan" }),
+    ).not.toBeInTheDocument();
     unmount();
     scanPage();
     fireEvent.click(screen.getByRole("button", { name: "Cancel scan" }));
@@ -2014,16 +2515,24 @@ describe("ScanFindings (scan page)", () => {
     scanPage();
     expect(screen.getByText("Progress")).toBeInTheDocument();
     expect(
-      screen.getByText(/^1 of 3 connectors finished before the scan was cancelled/),
+      screen.getByText(
+        /^1 of 3 connectors finished before the scan was cancelled/,
+      ),
     ).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Cancel scan" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Scan details" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Cancel scan" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Scan details" }),
+    ).not.toBeInTheDocument();
   });
 
   it("deletes a finished scan after confirming, then goes back to the scans", () => {
     hoisted.scanDetail = scan();
     scanPage();
-    expect(screen.queryByRole("button", { name: "Cancel scan" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Cancel scan" }),
+    ).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Delete scan" }));
     const opts = hoisted.addConfirmation.mock.calls[0][0];
     expect(opts.title).toBe("Delete this scan?");
@@ -2047,7 +2556,9 @@ describe("ScanFindings (scan page)", () => {
     const opts = hoisted.deleteScan.mock.calls[0][1];
     act(() => opts.onError(Object.assign(new Error("x"), { status: 500 })));
     expect(screen.getByTestId("location")).toHaveTextContent("/scans/s1");
-    act(() => opts.onError(Object.assign(new Error("not found"), { status: 404 })));
+    act(() =>
+      opts.onError(Object.assign(new Error("not found"), { status: 404 })),
+    );
     expect(screen.getByTestId("location")).toHaveTextContent(
       "/org/acme/shadow-agent-discovery?tab=scans",
     );
@@ -2056,11 +2567,15 @@ describe("ScanFindings (scan page)", () => {
   it("offers Delete scan only for a finished scan, with the manage permission", () => {
     hoisted.scanDetail = runningScan();
     const { unmount } = scanPage();
-    expect(screen.queryByRole("button", { name: "Delete scan" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Delete scan" }),
+    ).not.toBeInTheDocument();
     unmount();
     hoisted.scanDetail = scan();
     scanPage(false);
-    expect(screen.queryByRole("button", { name: "Delete scan" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Delete scan" }),
+    ).not.toBeInTheDocument();
   });
 
   it("keeps the pending scan's cancel wording", () => {
@@ -2107,7 +2622,9 @@ describe("AnalyzeSection", () => {
         notListed={["Classic agent instructions and prompt overrides."]}
       />,
     );
-    expect(screen.getByText("What does Agent Manager list?")).toBeInTheDocument();
+    expect(
+      screen.getByText("What does Agent Manager list?"),
+    ).toBeInTheDocument();
     expect(
       screen.getByText(
         "AWS Agent Registry agent records, AgentCore runtimes, with read-only calls.",
@@ -2116,28 +2633,44 @@ describe("AnalyzeSection", () => {
     fireEvent.click(screen.getByRole("button", { name: "See what it lists" }));
     const dialog = screen.getByRole("dialog");
     expect(dialog).toHaveTextContent("What Agent Manager lists");
-    expect(dialog).toHaveTextContent("A scan makes only these read-only calls to Amazon Bedrock.");
+    expect(dialog).toHaveTextContent(
+      "A scan makes only these read-only calls to Amazon Bedrock.",
+    );
     expect(dialog).toHaveTextContent("Agent records in each registry.");
     expect(dialog).toHaveTextContent("Agent runtimes in each region.");
-    expect(dialog).toHaveTextContent("Not read or listedClassic agent instructions and prompt overrides.");
+    expect(dialog).toHaveTextContent(
+      "Not read or listedClassic agent instructions and prompt overrides.",
+    );
     expect(dialog).not.toHaveTextContent(/Available|Not available|Needs:/);
   });
 
   it("says what the scan looks for in a source repository host", () => {
-    render(<AnalyzeSection providerName="GitHub" statuses={statuses} sourceHost />);
-    expect(screen.getByText("What does the scan look for?")).toBeInTheDocument();
+    render(
+      <AnalyzeSection providerName="GitHub" statuses={statuses} sourceHost />,
+    );
+    expect(
+      screen.getByText("What does the scan look for?"),
+    ).toBeInTheDocument();
     expect(screen.getByText("1 of 2 with these options.")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "See what it looks for" }));
-    expect(screen.getByRole("dialog")).toHaveTextContent("The scan runs on your machine");
+    fireEvent.click(
+      screen.getByRole("button", { name: "See what it looks for" }),
+    );
+    expect(screen.getByRole("dialog")).toHaveTextContent(
+      "The scan runs on your machine",
+    );
   });
 
   it("renders nothing for a platform without capabilities", () => {
-    const { container } = render(<AnalyzeSection providerName="X" statuses={[]} />);
+    const { container } = render(
+      <AnalyzeSection providerName="X" statuses={[]} />,
+    );
     expect(container).toBeEmptyDOMElement();
   });
 });
 
-const sourceHostSpec = (over: Partial<ShadowProviderSpec> = {}): ShadowProviderSpec => ({
+const sourceHostSpec = (
+  over: Partial<ShadowProviderSpec> = {},
+): ShadowProviderSpec => ({
   provider: "github",
   displayName: "GitHub",
   description: "",
@@ -2145,7 +2678,8 @@ const sourceHostSpec = (over: Partial<ShadowProviderSpec> = {}): ShadowProviderS
   fields: [],
   permissions: [
     {
-      title: "Fine-grained personal access token (read-only), for private repositories",
+      title:
+        "Fine-grained personal access token (read-only), for private repositories",
       summary: "The scan command asks for it in your terminal when it runs.",
       items: ["Repository permissions: Contents: Read-only."],
     },
@@ -2163,12 +2697,23 @@ describe("SourceScanGuide", () => {
     fireEvent.click(screen.getByRole("button", { name: "How it works" }));
     const dialog = screen.getByRole("dialog");
     expect(dialog).toHaveTextContent("How GitHub scanning works");
-    expect(dialog).toHaveTextContent("Save the organization and repositories here");
+    expect(dialog).toHaveTextContent(
+      "Save the organization and repositories here",
+    );
     expect(dialog).toHaveTextContent("when private repositories are included");
-    expect(dialog).toHaveTextContent("Repository permissions: Contents: Read-only.");
-    expect(dialog).toHaveTextContent("Your Git token, your LLM key and your code");
-    const link = within(dialog).getByRole("link", { name: "GitHub documentation" });
-    expect(link).toHaveAttribute("href", "https://docs.github.com/en/authentication");
+    expect(dialog).toHaveTextContent(
+      "Repository permissions: Contents: Read-only.",
+    );
+    expect(dialog).toHaveTextContent(
+      "Your Git token, your LLM key and your code",
+    );
+    const link = within(dialog).getByRole("link", {
+      name: "GitHub documentation",
+    });
+    expect(link).toHaveAttribute(
+      "href",
+      "https://docs.github.com/en/authentication",
+    );
     expect(link).toHaveAttribute("target", "_blank");
     expect(dialog).not.toHaveTextContent("docs.github.com");
     fireEvent.click(within(dialog).getByRole("button", { name: "Close" }));
@@ -2181,15 +2726,26 @@ describe("DocLinks", () => {
       <DocLinks
         spec={sourceHostSpec({
           displayName: "Amazon Bedrock",
-          docs: ["https://docs.aws.amazon.com/a", "https://docs.aws.amazon.com/b"],
+          docs: [
+            "https://docs.aws.amazon.com/a",
+            "https://docs.aws.amazon.com/b",
+          ],
         })}
       />,
     );
     expect(
-      screen.getByRole("link", { name: "Amazon Bedrock documentation (1 of 2)" }),
+      screen.getByRole("link", {
+        name: "Amazon Bedrock documentation (1 of 2)",
+      }),
     ).toHaveAttribute("href", "https://docs.aws.amazon.com/a");
-    expect(screen.getByRole("link", { name: "Amazon Bedrock documentation (2 of 2)" })).toBeVisible();
-    expect(screen.queryByText(/docs\.aws\.amazon\.com/)).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("link", {
+        name: "Amazon Bedrock documentation (2 of 2)",
+      }),
+    ).toBeVisible();
+    expect(
+      screen.queryByText(/docs\.aws\.amazon\.com/),
+    ).not.toBeInTheDocument();
   });
 });
 
@@ -2201,10 +2757,15 @@ const DOTS = "••••••••";
 // The clipboard the copy buttons write to (jsdom has none).
 const mockClipboard = () => {
   const writeText = vi.fn().mockResolvedValue(undefined);
-  Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+  Object.defineProperty(navigator, "clipboard", {
+    value: { writeText },
+    configurable: true,
+  });
   return writeText;
 };
-const issuedScan = (over: Partial<ShadowRunnerScanResponse> = {}): ShadowRunnerScanResponse => ({
+const issuedScan = (
+  over: Partial<ShadowRunnerScanResponse> = {},
+): ShadowRunnerScanResponse => ({
   scanId: "s9",
   token: "tok-1",
   expiresAt: "2026-11-17T10:00:00Z",
@@ -2227,7 +2788,9 @@ describe("GenerateCommandDialog", () => {
     render(
       <GenerateCommandDialog target={target} spec={spec} onClose={vi.fn()} />,
     );
-    fireEvent.click(screen.getByRole("switch", { name: /^AI-enhanced detection/ }));
+    fireEvent.click(
+      screen.getByRole("switch", { name: /^AI-enhanced detection/ }),
+    );
     expect(screen.queryByText(/can make mistakes/)).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Generate" }));
     expect(hoisted.generate).toHaveBeenLastCalledWith(
@@ -2247,15 +2810,42 @@ describe("GenerateCommandDialog", () => {
     );
     const opts = hoisted.generate.mock.lastCall?.[1] as MutateOptions;
     // Without direct upload no token is issued.
-    act(() => opts.onSuccess(issuedScan({ token: undefined, expiresAt: undefined })));
+    act(() =>
+      opts.onSuccess(issuedScan({ token: undefined, expiresAt: undefined })),
+    );
     // The command as one line: its " \\" line continuations joined.
-    const code = (screen.getByText(/--scan-id s9/).textContent ?? "").replace(/ \\\n\s*/g, " ");
+    const code = (screen.getByText(/--scan-id s9/).textContent ?? "").replace(
+      / \\\n\s*/g,
+      " ",
+    );
     expect(code).not.toMatch(/AMP_URL|AMP_SCAN_TOKEN/);
     expect(code).toContain("ghcr.io/wso2/scanner:1.0 scan --scan-id s9");
     expect(code).toContain("--github-org wso2 --all-repos");
-    expect(screen.getByText(/shows as Waiting for results until you upload/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/shows as Waiting for results until you upload/),
+    ).toBeInTheDocument();
     expect(screen.queryByText(/Shown once/)).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Generate" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Generate" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("offers no direct upload where the server cannot issue a scan token", () => {
+    hoisted.directUploadEnabled = false;
+    render(
+      <GenerateCommandDialog target={target} spec={spec} onClose={vi.fn()} />,
+    );
+    expect(
+      screen.queryByRole("switch", { name: /^Upload results directly/ }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("switch", { name: /^AI-enhanced detection/ }),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Generate" }));
+    expect(hoisted.generate).toHaveBeenLastCalledWith(
+      { connectionId: "c2", aiReview: false, directUpload: false },
+      expect.anything(),
+    );
   });
 
   it("starts with direct upload off, and with it on issues a command with a token", () => {
@@ -2263,10 +2853,13 @@ describe("GenerateCommandDialog", () => {
     render(
       <GenerateCommandDialog target={target} spec={spec} onClose={vi.fn()} />,
     );
-    const direct = screen.getByRole("switch", { name: /^Upload results directly/ });
+    const direct = screen.getByRole("switch", {
+      name: /^Upload results directly/,
+    });
     expect(direct).not.toBeChecked();
     // Like AI-enhanced detection, it always says what the option does when it is on.
-    const help = /When the scan ends, the command asks to upload the results with a one-hour/;
+    const help =
+      /When the scan ends, the command asks to upload the results with a one-hour/;
     expect(screen.getByText(help)).toBeInTheDocument();
     fireEvent.click(direct);
     expect(screen.getByText(help)).toBeInTheDocument();
@@ -2277,20 +2870,30 @@ describe("GenerateCommandDialog", () => {
     );
     const opts = hoisted.generate.mock.lastCall?.[1] as MutateOptions;
     act(() => opts.onSuccess(issuedScan()));
-    const code = (screen.getByText(/--scan-id s9/).textContent ?? "").replace(/ \\\n\s*/g, " ");
+    const code = (screen.getByText(/--scan-id s9/).textContent ?? "").replace(
+      / \\\n\s*/g,
+      " ",
+    );
     expect(code).toContain("-e AMP_URL=https://amp.example.com");
     // The token is in the command, shown as dots: the page never holds its text.
-    expect(code).toContain(`-e AMP_SCAN_TOKEN=${DOTS} ghcr.io/wso2/scanner:1.0 scan --scan-id s9`);
+    expect(code).toContain(
+      `-e AMP_SCAN_TOKEN=${DOTS} ghcr.io/wso2/scanner:1.0 scan --scan-id s9`,
+    );
     expect(document.body.innerHTML).not.toContain("tok-1");
     expect(screen.queryByText(/unset AMP_SCAN_TOKEN/)).not.toBeInTheDocument();
-    expect(screen.getByText(/Shown once: copy the command now/)).toHaveTextContent(
-      "It holds this scan's token, shown here as dots,",
-    );
+    expect(
+      screen.getByText(/Shown once: copy the command now/),
+    ).toHaveTextContent("It holds this scan's token, shown here as dots,");
     // The copy button copies the command with the real token.
     fireEvent.click(screen.getByRole("button", { name: "Copy code" }));
-    const copied = String(writeText.mock.lastCall?.[0]).replace(/ \\\n\s*/g, " ");
+    const copied = String(writeText.mock.lastCall?.[0]).replace(
+      / \\\n\s*/g,
+      " ",
+    );
     expect(copied).toBe(code.replace(DOTS, "tok-1"));
-    expect(copied).toContain("-e AMP_SCAN_TOKEN=tok-1 ghcr.io/wso2/scanner:1.0 scan --scan-id s9");
+    expect(copied).toContain(
+      "-e AMP_SCAN_TOKEN=tok-1 ghcr.io/wso2/scanner:1.0 scan --scan-id s9",
+    );
   });
 
   it("never shows a command again after closing, and closes only with Close", () => {
@@ -2298,13 +2901,19 @@ describe("GenerateCommandDialog", () => {
     const { rerender } = render(
       <GenerateCommandDialog target={target} spec={spec} onClose={onClose} />,
     );
-    fireEvent.click(screen.getByRole("switch", { name: /^Upload results directly/ }));
+    fireEvent.click(
+      screen.getByRole("switch", { name: /^Upload results directly/ }),
+    );
     fireEvent.click(screen.getByRole("button", { name: "Generate" }));
     const opts = hoisted.generate.mock.lastCall?.[1] as MutateOptions;
-    act(() => opts.onSuccess(issuedScan({ token: "secret", expiresAt: "bad date" })));
+    act(() =>
+      opts.onSuccess(issuedScan({ token: "secret", expiresAt: "bad date" })),
+    );
     // The command is kept only in the dialog, not in the mutation cache.
     expect(hoisted.resetGenerate).toHaveBeenCalled();
-    expect(screen.getByText(/valid for 1 hour, and only for this scan;/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/valid for 1 hour, and only for this scan;/),
+    ).toBeInTheDocument();
     fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
     expect(onClose).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
@@ -2317,9 +2926,13 @@ describe("GenerateCommandDialog", () => {
       <GenerateCommandDialog target={target} spec={spec} onClose={onClose} />,
     );
     expect(screen.queryByText("secret")).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Generate" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Generate" }),
+    ).toBeInTheDocument();
     // Reopened, direct upload is off again.
-    expect(screen.getByRole("switch", { name: /^Upload results directly/ })).not.toBeChecked();
+    expect(
+      screen.getByRole("switch", { name: /^Upload results directly/ }),
+    ).not.toBeChecked();
   });
 
   it("says why the command could not be generated", () => {
@@ -2347,8 +2960,18 @@ describe("ConnectionEditor (source code repositories)", () => {
         },
       ],
       fields: [
-        { key: "organization", label: "Organization or user account", kind: "text", required: true },
-        { key: "allRepositories", label: "Scan every repository", kind: "checkbox", required: false },
+        {
+          key: "organization",
+          label: "Organization or user account",
+          kind: "text",
+          required: true,
+        },
+        {
+          key: "allRepositories",
+          label: "Scan every repository",
+          kind: "checkbox",
+          required: false,
+        },
         {
           key: "repositories",
           label: "Repositories",
@@ -2376,7 +2999,10 @@ describe("ConnectionEditor (source code repositories)", () => {
     hoisted.providers = [githubSpec()];
     router(
       <Routes>
-        <Route path="/new" element={<ConnectionEditor orgName="acme" listPath="/list" />} />
+        <Route
+          path="/new"
+          element={<ConnectionEditor orgName="acme" listPath="/list" />}
+        />
         <Route path="/list" element={<div>Platforms list</div>} />
       </Routes>,
       "/new",
@@ -2391,13 +3017,25 @@ describe("ConnectionEditor (source code repositories)", () => {
     hoisted.providers = providers;
     router(
       <Routes>
-        <Route path="/new" element={<ConnectionEditor orgName="acme" listPath="/list" />} />
+        <Route
+          path="/new"
+          element={<ConnectionEditor orgName="acme" listPath="/list" />}
+        />
       </Routes>,
       "/new",
     );
   };
-  const aiPlatform = (provider: ShadowProvider, displayName: string): ShadowProviderSpec =>
-    sourceHostSpec({ provider, displayName, sourceHost: false, permissions: [], docs: [] });
+  const aiPlatform = (
+    provider: ShadowProvider,
+    displayName: string,
+  ): ShadowProviderSpec =>
+    sourceHostSpec({
+      provider,
+      displayName,
+      sourceHost: false,
+      permissions: [],
+      docs: [],
+    });
 
   it("groups the platforms to add into AI platforms and Source code, with logos and tags", () => {
     openPicker([
@@ -2406,19 +3044,30 @@ describe("ConnectionEditor (source code repositories)", () => {
       aiPlatform("openai", "OpenAI"),
     ]);
     const ai = screen.getByRole("region", { name: "AI platforms" });
-    const source = screen.getByRole("region", { name: "Source code repositories" });
+    const source = screen.getByRole("region", {
+      name: "Source code repositories",
+    });
     // In display order, whatever order the server lists them in.
-    expect(within(ai).getAllByRole("button").map((b) => b.getAttribute("aria-label"))).toEqual([
-      "Connect OpenAI",
-      "Connect Anthropic",
-    ]);
+    expect(
+      within(ai)
+        .getAllByRole("button")
+        .map((b) => b.getAttribute("aria-label")),
+    ).toEqual(["Connect OpenAI", "Connect Anthropic"]);
     expect(within(ai).getAllByText("Read-only key")).toHaveLength(2);
     expect(
       screen.getByRole("button", { name: "Connect OpenAI" }),
-    ).toHaveAccessibleDescription("Assistants and agents in your OpenAI projects");
-    expect(within(source).getByRole("button", { name: "Connect GitHub" })).toBeInTheDocument();
-    expect(within(source).getByText("Runs on your machine")).toBeInTheDocument();
-    expect(within(source).getByText("Agents in your repositories' code")).toBeInTheDocument();
+    ).toHaveAccessibleDescription(
+      "Assistants and agents in your OpenAI projects",
+    );
+    expect(
+      within(source).getByRole("button", { name: "Connect GitHub" }),
+    ).toBeInTheDocument();
+    expect(
+      within(source).getByText("Runs on your machine"),
+    ).toBeInTheDocument();
+    expect(
+      within(source).getByText("Agents in your repositories' code"),
+    ).toBeInTheDocument();
   });
 
   it("chooses a platform card from the keyboard", () => {
@@ -2437,98 +3086,142 @@ describe("ConnectionEditor (source code repositories)", () => {
     act(() => card.focus());
     fireEvent.keyDown(card, { key: " " });
     fireEvent.keyUp(card, { key: " " });
-    expect(screen.queryByRole("button", { name: "Connect OpenAI" })).not.toBeInTheDocument();
-    expect(screen.getByRole("textbox", { name: /Name/ })).toHaveValue("OpenAI connector");
+    expect(
+      screen.queryByRole("button", { name: "Connect OpenAI" }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: /Name/ })).toHaveValue(
+      "OpenAI connector",
+    );
   });
 
   it("puts the chosen source in the URL and shows its form", () => {
     openPicker([githubSpec(), aiPlatform("openai", "OpenAI")]);
     expect(screen.getByTestId("location")).toHaveTextContent(/^\/new$/);
     fireEvent.click(screen.getByRole("button", { name: "Connect GitHub" }));
-    expect(screen.getByTestId("location")).toHaveTextContent(/^\/new\?source=github$/);
+    expect(screen.getByTestId("location")).toHaveTextContent(
+      /^\/new\?source=github$/,
+    );
     expect(screen.getByText("Scan command")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Connect OpenAI" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Connect OpenAI" }),
+    ).not.toBeInTheDocument();
   });
 
   it("opens the form of the source in the URL on a direct visit", () => {
     hoisted.providers = [githubSpec()];
     router(
       <Routes>
-        <Route path="/new" element={<ConnectionEditor orgName="acme" listPath="/list" />} />
+        <Route
+          path="/new"
+          element={<ConnectionEditor orgName="acme" listPath="/list" />}
+        />
       </Routes>,
       "/new?source=github",
     );
     expect(screen.getByText("Scan command")).toBeInTheDocument();
-    expect(screen.getByRole("textbox", { name: /Name/ })).toHaveValue("GitHub connector");
-    expect(screen.queryByRole("button", { name: "Connect GitHub" })).not.toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: /Name/ })).toHaveValue(
+      "GitHub connector",
+    );
+    expect(
+      screen.queryByRole("button", { name: "Connect GitHub" }),
+    ).not.toBeInTheDocument();
   });
 
   it("shows the picker for an unknown source in the URL", () => {
     hoisted.providers = [githubSpec()];
     router(
       <Routes>
-        <Route path="/new" element={<ConnectionEditor orgName="acme" listPath="/list" />} />
+        <Route
+          path="/new"
+          element={<ConnectionEditor orgName="acme" listPath="/list" />}
+        />
       </Routes>,
       "/new?source=nope",
     );
-    expect(screen.getByRole("button", { name: "Connect GitHub" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Connect GitHub" }),
+    ).toBeInTheDocument();
   });
 
   it("goes back to the picker from the form's back link, keeping where the user came from", () => {
     hoisted.providers = [githubSpec()];
     render(
       <MemoryRouter
-        initialEntries={[{ pathname: "/new", state: { from: "/list?tab=platforms&type=code" } }]}
+        initialEntries={[
+          {
+            pathname: "/new",
+            state: { from: "/list?tab=platforms&type=code" },
+          },
+        ]}
         future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
       >
         <Routes>
-          <Route path="/new" element={<ConnectionEditor orgName="acme" listPath="/list" />} />
+          <Route
+            path="/new"
+            element={<ConnectionEditor orgName="acme" listPath="/list" />}
+          />
         </Routes>
         <ShowLocation />
       </MemoryRouter>,
     );
-    expect(screen.getByRole("link", { name: /Back to Shadow Agent Discovery/ })).toHaveAttribute(
-      "href",
-      "/list?tab=platforms&type=code",
-    );
+    expect(
+      screen.getByRole("link", { name: /Back to Shadow Agent Discovery/ }),
+    ).toHaveAttribute("href", "/list?tab=platforms&type=code");
     fireEvent.click(screen.getByRole("button", { name: "Connect GitHub" }));
     const back = screen.getByRole("link", { name: /Back to Add a source/ });
     expect(back).toHaveAttribute("href", "/new");
     fireEvent.click(back);
     expect(screen.getByTestId("location")).toHaveTextContent(/^\/new$/);
-    expect(screen.getByRole("button", { name: "Connect GitHub" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Connect GitHub" }),
+    ).toBeInTheDocument();
     // The state came along: the picker's back link still returns to the filtered list.
-    expect(screen.getByRole("link", { name: /Back to Shadow Agent Discovery/ })).toHaveAttribute(
-      "href",
-      "/list?tab=platforms&type=code",
-    );
+    expect(
+      screen.getByRole("link", { name: /Back to Shadow Agent Discovery/ }),
+    ).toHaveAttribute("href", "/list?tab=platforms&type=code");
   });
 
   it("is not an unsaved change to choose a source; Cancel returns to the picker", () => {
     openNew();
     expect(hoisted.guardDirty).toBe(false);
-    fireEvent.change(screen.getByRole("textbox", { name: /Organization or user account/ }), {
-      target: { value: "acme" },
-    });
+    fireEvent.change(
+      screen.getByRole("textbox", { name: /Organization or user account/ }),
+      {
+        target: { value: "acme" },
+      },
+    );
     expect(hoisted.guardDirty).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(screen.getByTestId("location")).toHaveTextContent(/^\/new$/);
-    expect(screen.getByRole("button", { name: "Connect GitHub" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Connect GitHub" }),
+    ).toBeInTheDocument();
     expect(hoisted.guardDirty).toBe(false);
     // Choosing again starts a fresh form.
     fireEvent.click(screen.getByRole("button", { name: "Connect GitHub" }));
-    expect(screen.getByRole("textbox", { name: /Organization or user account/ })).toHaveValue("");
+    expect(
+      screen.getByRole("textbox", { name: /Organization or user account/ }),
+    ).toHaveValue("");
     expect(hoisted.guardDirty).toBe(false);
   });
 
   it("drops the issued command when the user goes back to the picker", () => {
     openNew();
-    fireEvent.change(screen.getByRole("textbox", { name: /Organization or user account/ }), {
-      target: { value: "acme" },
-    });
-    fireEvent.click(screen.getByRole("checkbox", { name: "Scan every repository" }));
-    fireEvent.click(screen.getByRole("switch", { name: /^Upload results directly/ }));
-    fireEvent.click(screen.getByRole("button", { name: "Add source and get command" }));
+    fireEvent.change(
+      screen.getByRole("textbox", { name: /Organization or user account/ }),
+      {
+        target: { value: "acme" },
+      },
+    );
+    fireEvent.click(
+      screen.getByRole("checkbox", { name: "Scan every repository" }),
+    );
+    fireEvent.click(
+      screen.getByRole("switch", { name: /^Upload results directly/ }),
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: "Add source and get command" }),
+    );
     const created = hoisted.createConnection.mock.lastCall?.[1] as {
       onSuccess: (c: { id: string; name: string }) => void;
     };
@@ -2540,17 +3233,28 @@ describe("ConnectionEditor (source code repositories)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Connect GitHub" }));
     expect(commandText()).not.toMatch(/tok-1|s9/);
     expect(commandText()).not.toContain(DOTS);
-    expect(screen.getByRole("switch", { name: /^Upload results directly/ })).not.toBeChecked();
-    expect(screen.getByRole("button", { name: "Add source and get command" })).toBeEnabled();
+    expect(
+      screen.getByRole("switch", { name: /^Upload results directly/ }),
+    ).not.toBeChecked();
+    expect(
+      screen.getByRole("button", { name: "Add source and get command" }),
+    ).toBeEnabled();
   });
 
   it("keeps a command that arrives after going back off the next form", () => {
     openNew();
-    fireEvent.change(screen.getByRole("textbox", { name: /Organization or user account/ }), {
-      target: { value: "acme" },
-    });
-    fireEvent.click(screen.getByRole("checkbox", { name: "Scan every repository" }));
-    fireEvent.click(screen.getByRole("button", { name: "Add source and get command" }));
+    fireEvent.change(
+      screen.getByRole("textbox", { name: /Organization or user account/ }),
+      {
+        target: { value: "acme" },
+      },
+    );
+    fireEvent.click(
+      screen.getByRole("checkbox", { name: "Scan every repository" }),
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: "Add source and get command" }),
+    );
     const created = hoisted.createConnection.mock.lastCall?.[1] as {
       onSuccess: (c: { id: string; name: string }) => void;
     };
@@ -2561,16 +3265,25 @@ describe("ConnectionEditor (source code repositories)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Connect GitHub" }));
     act(() => opts.onSuccess(issuedScan()));
     expect(commandText()).not.toMatch(/tok-1|s9/);
-    expect(screen.getByRole("button", { name: "Add source and get command" })).toBeEnabled();
+    expect(
+      screen.getByRole("button", { name: "Add source and get command" }),
+    ).toBeEnabled();
   });
 
   it("keeps a save that finishes after going back off the next form of the same source", () => {
     openNew();
-    fireEvent.change(screen.getByRole("textbox", { name: /Organization or user account/ }), {
-      target: { value: "acme" },
-    });
-    fireEvent.click(screen.getByRole("checkbox", { name: "Scan every repository" }));
-    fireEvent.click(screen.getByRole("button", { name: "Add source and get command" }));
+    fireEvent.change(
+      screen.getByRole("textbox", { name: /Organization or user account/ }),
+      {
+        target: { value: "acme" },
+      },
+    );
+    fireEvent.click(
+      screen.getByRole("checkbox", { name: "Scan every repository" }),
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: "Add source and get command" }),
+    );
     const created = hoisted.createConnection.mock.lastCall?.[1] as {
       onSuccess: (c: { id: string; name: string }) => void;
     };
@@ -2579,7 +3292,9 @@ describe("ConnectionEditor (source code repositories)", () => {
     hoisted.generate.mockClear();
     act(() => created.onSuccess({ id: "c9", name: "GitHub connection" }));
     expect(hoisted.generate).not.toHaveBeenCalled();
-    expect(screen.getByRole("button", { name: "Add source and get command" })).toBeEnabled();
+    expect(
+      screen.getByRole("button", { name: "Add source and get command" }),
+    ).toBeEnabled();
     expect(hoisted.guardDirty).toBe(false);
   });
 
@@ -2593,7 +3308,9 @@ describe("ConnectionEditor (source code repositories)", () => {
     });
     render(
       <MemoryRouter
-        initialEntries={[{ pathname: "/c7/edit", state: { from: "/list?tab=platforms" } }]}
+        initialEntries={[
+          { pathname: "/c7/edit", state: { from: "/list?tab=platforms" } },
+        ]}
         future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
       >
         <Routes>
@@ -2606,12 +3323,13 @@ describe("ConnectionEditor (source code repositories)", () => {
         <ShowLocation />
       </MemoryRouter>,
     );
-    expect(screen.getByRole("link", { name: /Back to Shadow Agent Discovery/ })).toHaveAttribute(
-      "href",
+    expect(
+      screen.getByRole("link", { name: /Back to Shadow Agent Discovery/ }),
+    ).toHaveAttribute("href", "/list?tab=platforms");
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.getByTestId("location")).toHaveTextContent(
       "/list?tab=platforms",
     );
-    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
-    expect(screen.getByTestId("location")).toHaveTextContent("/list?tab=platforms");
     expect(screen.getByText("Sources list")).toBeInTheDocument();
   });
 
@@ -2627,34 +3345,64 @@ describe("ConnectionEditor (source code repositories)", () => {
   it("shows the scan command next to the form, following the organization field", () => {
     openNew();
     expect(screen.getByText("Scan command")).toBeInTheDocument();
-    expect(commandText()).toContain("--github-org <organization> --repos=<repositories>");
+    expect(commandText()).toContain(
+      "--github-org <organization> --repos=<repositories>",
+    );
     // Direct upload starts off: no Agent Manager address or token.
-    expect(screen.getByRole("switch", { name: /^Upload results directly/ })).not.toBeChecked();
+    expect(
+      screen.getByRole("switch", { name: /^Upload results directly/ }),
+    ).not.toBeChecked();
     expect(commandText()).not.toMatch(/AMP_URL|AMP_SCAN_TOKEN/);
-    fireEvent.click(screen.getByRole("switch", { name: /^Upload results directly/ }));
-    expect(commandText()).toContain("-e AMP_SCAN_TOKEN=<scan-token> <scanner-image> scan");
+    fireEvent.click(
+      screen.getByRole("switch", { name: /^Upload results directly/ }),
+    );
+    expect(commandText()).toContain(
+      "-e AMP_SCAN_TOKEN=<scan-token> <scanner-image> scan",
+    );
     // Placeholders do not run: nothing to copy yet.
-    expect(screen.queryByRole("button", { name: "Copy code" })).not.toBeInTheDocument();
-    fireEvent.change(screen.getByRole("textbox", { name: /Organization or user account/ }), {
-      target: { value: "acme" },
-    });
+    expect(
+      screen.queryByRole("button", { name: "Copy code" }),
+    ).not.toBeInTheDocument();
+    fireEvent.change(
+      screen.getByRole("textbox", { name: /Organization or user account/ }),
+      {
+        target: { value: "acme" },
+      },
+    );
     expect(commandText()).toContain("--github-org acme --repos=<repositories>");
-    fireEvent.click(screen.getByRole("checkbox", { name: "Scan every repository" }));
-    expect(commandText()).toContain("--github-org acme --all-repos --include-private --read-ci");
+    fireEvent.click(
+      screen.getByRole("checkbox", { name: "Scan every repository" }),
+    );
+    expect(commandText()).toContain(
+      "--github-org acme --all-repos --include-private --read-ci",
+    );
     expect(screen.getByText(/filled in when you save/)).toBeInTheDocument();
     // The command comes with saving: there is no separate Generate command here.
-    expect(screen.queryByRole("button", { name: "Generate command" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Generate command" }),
+    ).not.toBeInTheDocument();
   });
 
   it("adds the platform, then issues the command and shows it filled in", () => {
     openNew();
-    fireEvent.change(screen.getByRole("textbox", { name: /Organization or user account/ }), {
-      target: { value: "acme" },
-    });
-    fireEvent.click(screen.getByRole("checkbox", { name: "Scan every repository" }));
-    fireEvent.click(screen.getByRole("switch", { name: /^AI-enhanced detection/ }));
-    fireEvent.click(screen.getByRole("switch", { name: /^Upload results directly/ }));
-    fireEvent.click(screen.getByRole("button", { name: "Add source and get command" }));
+    fireEvent.change(
+      screen.getByRole("textbox", { name: /Organization or user account/ }),
+      {
+        target: { value: "acme" },
+      },
+    );
+    fireEvent.click(
+      screen.getByRole("checkbox", { name: "Scan every repository" }),
+    );
+    fireEvent.click(
+      screen.getByRole("switch", { name: /^AI-enhanced detection/ }),
+    );
+    fireEvent.click(
+      screen.getByRole("switch", { name: /^Upload results directly/ }),
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: "Add source and get command" }),
+    );
     expect(hoisted.createConnection).toHaveBeenCalledTimes(1);
     expect(hoisted.createConnection.mock.lastCall?.[0]).toMatchObject({
       provider: "github",
@@ -2677,31 +3425,48 @@ describe("ConnectionEditor (source code repositories)", () => {
       `-e AMP_SCAN_TOKEN=${DOTS} ghcr.io/wso2/scanner:1.0 scan --scan-id s9`,
     );
     expect(commandText()).toContain("--ai-review");
-    expect(screen.getByText(/Shown once: copy the command now/)).toBeInTheDocument();
-    expect(screen.getByRole("textbox", { name: /Organization or user account/ })).toBeDisabled();
+    expect(
+      screen.getByText(/Shown once: copy the command now/),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("textbox", { name: /Organization or user account/ }),
+    ).toBeDisabled();
     expect(
       screen.queryByRole("button", { name: "Add source and get command" }),
     ).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Done" }));
-    expect(screen.getByTestId("location")).toHaveTextContent("/list?tab=platforms");
+    expect(screen.getByTestId("location")).toHaveTextContent(
+      "/list?tab=platforms",
+    );
   });
 
   it("shows the issued token as dots only, and copies the command with the real token", () => {
     const writeText = mockClipboard();
     openNew();
-    fireEvent.change(screen.getByRole("textbox", { name: /Organization or user account/ }), {
-      target: { value: "acme" },
-    });
-    fireEvent.click(screen.getByRole("checkbox", { name: "Scan every repository" }));
-    fireEvent.click(screen.getByRole("switch", { name: /^Upload results directly/ }));
-    fireEvent.click(screen.getByRole("button", { name: "Add source and get command" }));
+    fireEvent.change(
+      screen.getByRole("textbox", { name: /Organization or user account/ }),
+      {
+        target: { value: "acme" },
+      },
+    );
+    fireEvent.click(
+      screen.getByRole("checkbox", { name: "Scan every repository" }),
+    );
+    fireEvent.click(
+      screen.getByRole("switch", { name: /^Upload results directly/ }),
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: "Add source and get command" }),
+    );
     const created = hoisted.createConnection.mock.lastCall?.[1] as {
       onSuccess: (c: { id: string; name: string }) => void;
     };
     act(() => created.onSuccess({ id: "c9", name: "GitHub connection" }));
     const opts = hoisted.generate.mock.lastCall?.[1] as RunnerMutateOptions;
     act(() => opts.onSuccess(issuedScan({ token: "eyJ.real-token.sig" })));
-    expect(commandText()).toContain(`-e AMP_SCAN_TOKEN=${DOTS} ghcr.io/wso2/scanner:1.0 scan`);
+    expect(commandText()).toContain(
+      `-e AMP_SCAN_TOKEN=${DOTS} ghcr.io/wso2/scanner:1.0 scan`,
+    );
     // The real token is nowhere on the page, not even in an attribute.
     expect(document.body.innerHTML).not.toContain("real-token");
     expect(screen.queryByText("Scan token")).not.toBeInTheDocument();
@@ -2716,11 +3481,18 @@ describe("ConnectionEditor (source code repositories)", () => {
 
   it("retries only the scan command when it fails after the platform is saved", () => {
     openNew();
-    fireEvent.change(screen.getByRole("textbox", { name: /Organization or user account/ }), {
-      target: { value: "acme" },
-    });
-    fireEvent.click(screen.getByRole("checkbox", { name: "Scan every repository" }));
-    fireEvent.click(screen.getByRole("button", { name: "Add source and get command" }));
+    fireEvent.change(
+      screen.getByRole("textbox", { name: /Organization or user account/ }),
+      {
+        target: { value: "acme" },
+      },
+    );
+    fireEvent.click(
+      screen.getByRole("checkbox", { name: "Scan every repository" }),
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: "Add source and get command" }),
+    );
     const created = hoisted.createConnection.mock.lastCall?.[1] as {
       onSuccess: (c: { id: string; name: string }) => void;
     };
@@ -2739,15 +3511,22 @@ describe("ConnectionEditor (source code repositories)", () => {
 
   it("keeps the issued command on what was saved: locked chips cannot be removed", () => {
     openNew();
-    fireEvent.change(screen.getByRole("textbox", { name: /Organization or user account/ }), {
-      target: { value: "acme" },
-    });
+    fireEvent.change(
+      screen.getByRole("textbox", { name: /Organization or user account/ }),
+      {
+        target: { value: "acme" },
+      },
+    );
     const repos = screen.getByRole("textbox", { name: /^Repositories/ });
     fireEvent.change(repos, { target: { value: "payments" } });
     fireEvent.keyDown(repos, { key: "Enter" });
     // Removable while the form is open.
-    expect(screen.getByRole("button", { name: "payments" })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Add source and get command" }));
+    expect(
+      screen.getByRole("button", { name: "payments" }),
+    ).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Add source and get command" }),
+    );
     const created = hoisted.createConnection.mock.lastCall?.[1] as {
       onSuccess: (c: { id: string; name: string }) => void;
     };
@@ -2755,7 +3534,9 @@ describe("ConnectionEditor (source code repositories)", () => {
     const opts = hoisted.generate.mock.lastCall?.[1] as RunnerMutateOptions;
     act(() => opts.onSuccess(issuedScan()));
     // Locked: the chip is plain text, not a removable button, so no key removes it.
-    expect(screen.queryByRole("button", { name: "payments" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "payments" }),
+    ).not.toBeInTheDocument();
     fireEvent.keyUp(screen.getByText("payments"), { key: "Delete" });
     expect(screen.getByText("payments")).toBeInTheDocument();
     expect(commandText()).toContain("--repos=payments");
@@ -2763,7 +3544,8 @@ describe("ConnectionEditor (source code repositories)", () => {
 });
 
 describe("Inventory tab (Bring your own inventory)", () => {
-  const INVENTORY = "/org/acme/shadow-agent-discovery?tab=platforms&type=inventory";
+  const INVENTORY =
+    "/org/acme/shadow-agent-discovery?tab=platforms&type=inventory";
   const tab = (canManage = true) => (
     <Access manage={canManage}>
       <ConnectionsTab orgName="acme" onAdd={vi.fn()} onEdit={vi.fn()} />
@@ -2774,9 +3556,13 @@ describe("Inventory tab (Bring your own inventory)", () => {
     return router(tab(canManage), INVENTORY);
   };
   const choose = (file: File) =>
-    fireEvent.change(screen.getByTestId("inventory-file-input"), { target: { files: [file] } });
-  const jsonFile = () => new File(['{"agents":[]}'], "agents.json", { type: "application/json" });
-  const upload = () => fireEvent.click(screen.getByRole("button", { name: "Upload" }));
+    fireEvent.change(screen.getByTestId("inventory-file-input"), {
+      target: { files: [file] },
+    });
+  const jsonFile = () =>
+    new File(['{"agents":[]}'], "agents.json", { type: "application/json" });
+  const upload = () =>
+    fireEvent.click(screen.getByRole("button", { name: "Upload" }));
   /** Uploads a file to an org with no inventory source: the source is created first. */
   const firstUpload = (file: File = jsonFile()) => {
     openTab();
@@ -2804,11 +3590,19 @@ describe("Inventory tab (Bring your own inventory)", () => {
     expect(screen.getByRole("button", { name: "Upload" })).toBeDisabled();
     // An upload area, not a list: no search, no Add source, no source table and nothing
     // uploaded yet.
-    expect(screen.queryByPlaceholderText("Search connectors")).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Add source" })).not.toBeInTheDocument();
-    expect(screen.queryByText("Other inventory sources")).not.toBeInTheDocument();
+    expect(
+      screen.queryByPlaceholderText("Search connectors"),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Add source" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByText("Other inventory sources"),
+    ).not.toBeInTheDocument();
     expect(screen.queryByText(/^Last upload/)).not.toBeInTheDocument();
-    expect(screen.queryByText("No inventory files added")).not.toBeInTheDocument();
+    expect(
+      screen.queryByText("No inventory files added"),
+    ).not.toBeInTheDocument();
   });
 
   it("creates Your inventory on the first upload, uploads to it and shows what it gave", () => {
@@ -2817,7 +3611,12 @@ describe("Inventory tab (Bring your own inventory)", () => {
     choose(file);
     upload();
     expect(hoisted.createConnection).toHaveBeenCalledWith(
-      { name: "Your inventory", provider: "custom", endpoints: {}, settings: {} },
+      {
+        name: "Your inventory",
+        provider: "custom",
+        endpoints: {},
+        settings: {},
+      },
       expect.anything(),
     );
     expect(hoisted.uploadInventory).not.toHaveBeenCalled();
@@ -2830,25 +3629,37 @@ describe("Inventory tab (Bring your own inventory)", () => {
       { connectionId: "c9", file },
       expect.anything(),
     );
-    act(() => hoisted.uploadInventory.mock.calls[0][1].onSuccess(uploadResult()));
+    act(() =>
+      hoisted.uploadInventory.mock.calls[0][1].onSuccess(uploadResult()),
+    );
     // The file is dropped from the mutation's cache.
     expect(hoisted.resetInventory).toHaveBeenCalled();
     const result = screen.getByRole("alert");
     expect(result).toHaveTextContent("12 agents saved, 1 agent left out.");
     expect(result).toHaveTextContent("Ignored column (not stored): secret");
-    fireEvent.click(within(result).getByRole("button", { name: "Show details" }));
+    fireEvent.click(
+      within(result).getByRole("button", { name: "Show details" }),
+    );
     expect(within(result).getByText("Left out")).toBeInTheDocument();
     expect(within(result).getByText("Agent 4: no name")).toBeInTheDocument();
     // Upload another file starts afresh.
-    fireEvent.click(screen.getByRole("button", { name: "Upload another file" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Upload another file" }),
+    );
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Upload" })).toBeDisabled();
   });
 
   it("links to the scan the upload recorded", () => {
     firstUpload();
-    act(() => hoisted.uploadInventory.mock.calls[0][1].onSuccess(uploadResult()));
-    fireEvent.click(within(screen.getByRole("alert")).getByRole("button", { name: "View scan" }));
+    act(() =>
+      hoisted.uploadInventory.mock.calls[0][1].onSuccess(uploadResult()),
+    );
+    fireEvent.click(
+      within(screen.getByRole("alert")).getByRole("button", {
+        name: "View scan",
+      }),
+    );
     expect(screen.getByTestId("location")).toHaveTextContent(
       "/org/acme/shadow-agent-discovery/scans/s-up",
     );
@@ -2859,17 +3670,23 @@ describe("Inventory tab (Bring your own inventory)", () => {
     openTab();
     choose(jsonFile());
     upload();
-    expect(hoisted.createConnection.mock.calls[0][0].name).toBe("Your inventory 2");
+    expect(hoisted.createConnection.mock.calls[0][0].name).toBe(
+      "Your inventory 2",
+    );
   });
 
   it("shows why an upload failed, and uploads again to the source it created", () => {
     firstUpload();
     act(() =>
       hoisted.uploadInventory.mock.calls[0][1].onError(
-        Object.assign(new Error("The file has no name column."), { status: 400 }),
+        Object.assign(new Error("The file has no name column."), {
+          status: 400,
+        }),
       ),
     );
-    expect(screen.getByText("The file has no name column.")).toBeInTheDocument();
+    expect(
+      screen.getByText("The file has no name column."),
+    ).toBeInTheDocument();
     upload();
     expect(hoisted.createConnection).toHaveBeenCalledTimes(1);
     expect(hoisted.uploadInventory).toHaveBeenCalledTimes(2);
@@ -2907,11 +3724,15 @@ describe("Inventory tab (Bring your own inventory)", () => {
       ),
     );
     expect(
-      screen.getByText("A source with the same name was added at the same time. Try again."),
+      screen.getByText(
+        "A source with the same name was added at the same time. Try again.",
+      ),
     ).toBeInTheDocument();
     expect(hoisted.refreshConnections).toHaveBeenCalledTimes(1);
     // The refreshed list has the source another tab just added.
-    hoisted.connections = [connection({ id: "c7", name: "Your inventory", provider: "custom" })];
+    hoisted.connections = [
+      connection({ id: "c7", name: "Your inventory", provider: "custom" }),
+    ];
     view.rerender(
       <MemoryRouter
         initialEntries={[INVENTORY]}
@@ -2946,7 +3767,10 @@ describe("Inventory tab (Bring your own inventory)", () => {
   it("keeps Upload disabled, with the file kept, until the sources are refreshed", async () => {
     let refreshed!: () => void;
     hoisted.refreshConnections.mockImplementationOnce(
-      () => new Promise<void>((resolve) => { refreshed = resolve; }),
+      () =>
+        new Promise<void>((resolve) => {
+          refreshed = resolve;
+        }),
     );
     firstUpload();
     act(() =>
@@ -2979,7 +3803,9 @@ describe("Inventory tab (Bring your own inventory)", () => {
     );
     act(() =>
       hoisted.uploadInventory.mock.calls[0][1].onError(
-        Object.assign(new Error("The file has no name column."), { status: 400 }),
+        Object.assign(new Error("The file has no name column."), {
+          status: 400,
+        }),
       ),
     );
     view.rerender(
@@ -3038,8 +3864,12 @@ describe("Inventory tab (Bring your own inventory)", () => {
     openTab();
     expect(screen.getByText("Last upload: 2 days ago")).toBeInTheDocument();
     // One source: no table of sources.
-    expect(screen.queryByText("Other inventory sources")).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /^Delete / })).not.toBeInTheDocument();
+    expect(
+      screen.queryByText("Other inventory sources"),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /^Delete / }),
+    ).not.toBeInTheDocument();
     choose(file);
     upload();
     expect(hoisted.createConnection).not.toHaveBeenCalled();
@@ -3072,9 +3902,13 @@ describe("Inventory tab (Bring your own inventory)", () => {
       }),
     ];
     openTab();
-    expect(screen.queryByText("Other inventory sources")).not.toBeInTheDocument();
+    expect(
+      screen.queryByText("Other inventory sources"),
+    ).not.toBeInTheDocument();
     expect(screen.queryByText("HR inventory")).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /^Delete / })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /^Delete / }),
+    ).not.toBeInTheDocument();
     choose(jsonFile());
     upload();
     expect(hoisted.createConnection).not.toHaveBeenCalled();
@@ -3108,14 +3942,22 @@ describe("Inventory tab (Bring your own inventory)", () => {
         "You need permission to add to Shadow Agent Discovery to upload an inventory file.",
       ),
     ).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Upload" })).not.toBeInTheDocument();
-    expect(screen.queryByTestId("inventory-file-input")).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /^Delete / })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Upload" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByTestId("inventory-file-input"),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /^Delete / }),
+    ).not.toBeInTheDocument();
   });
 
   it("shows each format's fields, an example and its template", () => {
     openTab();
-    const tabs = within(screen.getByRole("tablist", { name: "Inventory file format" }))
+    const tabs = within(
+      screen.getByRole("tablist", { name: "Inventory file format" }),
+    )
       .getAllByRole("tab")
       .map((t) => t.textContent);
     expect(tabs).toEqual(["JSON", "CSV", "Excel"]);
@@ -3123,14 +3965,22 @@ describe("Inventory tab (Bring your own inventory)", () => {
     expect(within(fields).getAllByRole("row")).toHaveLength(5);
     expect(within(fields).getByText("labels")).toBeInTheDocument();
     // JSON: labels are an object, and the example is a whole file.
-    expect(within(fields).getByText('{"team":"support","region":"eu"}')).toBeInTheDocument();
-    expect(screen.getByLabelText("Example JSON file")).toHaveTextContent('"agents": [');
-    expect(screen.getByText(/an agents array, one object per agent/)).toBeInTheDocument();
+    expect(
+      within(fields).getByText('{"team":"support","region":"eu"}'),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText("Example JSON file")).toHaveTextContent(
+      '"agents": [',
+    );
+    expect(
+      screen.getByText(/an agents array, one object per agent/),
+    ).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Download template" }));
     expect(hoisted.downloadTemplate).toHaveBeenLastCalledWith("json");
 
     fireEvent.click(screen.getByRole("tab", { name: "CSV" }));
-    expect(screen.getByText(/first row is the column names/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/first row is the column names/),
+    ).toBeInTheDocument();
     expect(screen.getByLabelText("Example CSV file").textContent).toBe(
       'id,name,owner,labels\nhr-bot,"HR, ""helper""",Ana,team=support; region=eu',
     );
@@ -3153,17 +4003,24 @@ describe("Inventory tab (Bring your own inventory)", () => {
   it("rejects a file of another kind or over 5 MB, and opens the tab of a known kind", () => {
     openTab();
     choose(new File(["x"], "agents.txt"));
-    expect(screen.getByText("Choose a .json, .csv or .xlsx file.")).toBeInTheDocument();
+    expect(
+      screen.getByText("Choose a .json, .csv or .xlsx file."),
+    ).toBeInTheDocument();
     const big = new File(["x"], "agents.json");
     Object.defineProperty(big, "size", { value: 5 * 1024 * 1024 + 1 });
     choose(big);
     expect(
-      screen.getByText("This file is larger than 5 MB, the most Agent Manager accepts."),
+      screen.getByText(
+        "This file is larger than 5 MB, the most Agent Manager accepts.",
+      ),
     ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Upload" })).toBeDisabled();
     // A CSV chosen on the JSON tab opens the CSV tab.
     choose(new File(["id,name\n"], "agents.csv", { type: "text/csv" }));
-    expect(screen.getByRole("tab", { name: "CSV" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("tab", { name: "CSV" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
     expect(screen.getByText("agents.csv")).toBeInTheDocument();
     expect(screen.queryByText(/Choose a \.json/)).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Upload" })).toBeEnabled();
@@ -3199,7 +4056,11 @@ describe("Inventory tab (Bring your own inventory)", () => {
         leftOut: 1,
         problems: [
           { row: 4, message: "no name", leftOut: true },
-          { row: 7, message: "createdAt is not a date; left empty", leftOut: false },
+          {
+            row: 7,
+            message: "createdAt is not a date; left empty",
+            leftOut: false,
+          },
         ],
         problemCount: 2,
       }),
@@ -3208,13 +4069,19 @@ describe("Inventory tab (Bring your own inventory)", () => {
     expect(result).toHaveTextContent(
       "10 agents saved, 1 row left out. 1 row saved with a warning.",
     );
-    fireEvent.click(within(result).getByRole("button", { name: "Show details" }));
+    fireEvent.click(
+      within(result).getByRole("button", { name: "Show details" }),
+    );
     expect(within(result).getByText("Row 4: no name")).toBeInTheDocument();
-    expect(within(result).getByText("Saved with a warning")).toBeInTheDocument();
+    expect(
+      within(result).getByText("Saved with a warning"),
+    ).toBeInTheDocument();
     expect(
       within(result).getByText("Row 7: createdAt is not a date; left empty"),
     ).toBeInTheDocument();
-    expect(within(result).queryByText(/Showing the first/)).not.toBeInTheDocument();
+    expect(
+      within(result).queryByText(/Showing the first/),
+    ).not.toBeInTheDocument();
   });
 
   it("says when the server sent only the first problems", () => {
@@ -3233,8 +4100,12 @@ describe("Inventory tab (Bring your own inventory)", () => {
     );
     const result = screen.getByRole("alert");
     expect(result).toHaveTextContent("12 agents saved, 80 agents left out.");
-    fireEvent.click(within(result).getByRole("button", { name: "Show details" }));
-    expect(within(result).getByText("Showing the first 50 of 80.")).toBeInTheDocument();
+    fireEvent.click(
+      within(result).getByRole("button", { name: "Show details" }),
+    );
+    expect(
+      within(result).getByText("Showing the first 50 of 80."),
+    ).toBeInTheDocument();
   });
 
   it("shows the smaller size limit when the deployment caps request bodies", async () => {
@@ -3245,12 +4116,16 @@ describe("Inventory tab (Bring your own inventory)", () => {
     try {
       openTab();
       // 56 KB for the whole request, less 1 KB for the multipart framing.
-      expect(screen.getByText("Up to 55 KB and 5,000 agents")).toBeInTheDocument();
+      expect(
+        screen.getByText("Up to 55 KB and 5,000 agents"),
+      ).toBeInTheDocument();
       const big = new File(["x"], "agents.json");
       Object.defineProperty(big, "size", { value: 56321 });
       choose(big);
       expect(
-        screen.getByText("This file is larger than 55 KB, the most Agent Manager accepts."),
+        screen.getByText(
+          "This file is larger than 55 KB, the most Agent Manager accepts.",
+        ),
       ).toBeInTheDocument();
     } finally {
       config.maxRequestBodyBytes = saved;
@@ -3261,20 +4136,32 @@ describe("Inventory tab (Bring your own inventory)", () => {
 describe("ConnectionEditor (Bring your own inventory links)", () => {
   it("does not offer Bring your own inventory when adding a source", () => {
     hoisted.providers = [
-      { ...inventorySpec(), provider: "openai", displayName: "OpenAI", fileUpload: false },
+      {
+        ...inventorySpec(),
+        provider: "openai",
+        displayName: "OpenAI",
+        fileUpload: false,
+      },
       inventorySpec(),
       sourceHostSpec(),
     ];
     router(
       <Routes>
-        <Route path="/new" element={<ConnectionEditor orgName="acme" listPath="/list" />} />
+        <Route
+          path="/new"
+          element={<ConnectionEditor orgName="acme" listPath="/list" />}
+        />
       </Routes>,
       "/new",
     );
-    const groups = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
+    const groups = screen
+      .getAllByRole("heading", { level: 2 })
+      .map((h) => h.textContent);
     expect(groups).toEqual(["AI platforms", "Source code repositories"]);
     expect(
-      screen.queryByRole("button", { name: "Connect Bring your own inventory" }),
+      screen.queryByRole("button", {
+        name: "Connect Bring your own inventory",
+      }),
     ).not.toBeInTheDocument();
     expect(screen.queryByText("File upload")).not.toBeInTheDocument();
   });
@@ -3294,7 +4181,11 @@ describe("ConnectionEditor (Bring your own inventory links)", () => {
 
   it("sends a link to edit an inventory source to the Inventory tab", () => {
     hoisted.providers = [inventorySpec()];
-    hoisted.connection = connection({ id: "c3", name: "Inventory", provider: "custom" });
+    hoisted.connection = connection({
+      id: "c3",
+      name: "Inventory",
+      provider: "custom",
+    });
     page("/org/acme/shadow-agent-discovery/platforms/c3/edit");
     expect(screen.getByTestId("location")).toHaveTextContent(
       "/org/acme/shadow-agent-discovery?tab=platforms&type=inventory",
@@ -3308,16 +4199,24 @@ describe("inventory file helpers", () => {
       "A newer file was uploaded to this source while this one was being saved. " +
       "Upload it again if it is the one you want.";
     expect(
-      inventoryUploadErrorMessage(Object.assign(new Error(superseded), { status: 409 })),
+      inventoryUploadErrorMessage(
+        Object.assign(new Error(superseded), { status: 409 }),
+      ),
     ).toBe(superseded);
-    expect(inventoryUploadErrorMessage(Object.assign(new Error("x"), { status: 503 }))).toBe(
+    expect(
+      inventoryUploadErrorMessage(
+        Object.assign(new Error("x"), { status: 503 }),
+      ),
+    ).toBe(
       "Agent Manager couldn't record the upload in the audit log, so nothing was saved. " +
         "Try again later.",
     );
   });
 
   it("never takes an upload for the latest cloud scan", () => {
-    expect(latestCloudScan({ latestScan: scan({ inventoryUpload: true }) })).toBeUndefined();
+    expect(
+      latestCloudScan({ latestScan: scan({ inventoryUpload: true }) }),
+    ).toBeUndefined();
     expect(latestCloudScan({ latestScan: scan() })?.id).toBe("s1");
     expect(latestCloudScan(undefined)).toBeUndefined();
   });

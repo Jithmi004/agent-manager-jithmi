@@ -298,10 +298,13 @@ var actionOverrides = map[string]Action{
 	"DELETE /shadow-agents/scans":                                 "shadow-scan:clear",
 	"DELETE /shadow-agents/scans/{scanId}":                        "shadow-scan:delete",
 	"POST /shadow-agents/scans/{scanId}/results":                  "shadow-scan:publish",
-	"POST /shadow-agents/scans/{scanId}/cancel":                   "shadow-scan:cancel",
-	"POST /shadow-agents/findings/{findingId}/onboarding":         "shadow-finding:onboard",
-	"DELETE /shadow-agents/findings/{findingId}":                  "shadow-finding:delete",
-	"DELETE /shadow-agents/findings":                              "shadow-finding:clear",
+	// The scan publisher route is gated by the publish permission, which a
+	// scan token alone carries; the action names what it does to the scan.
+	"POST /shadow-agent-publisher/scans/{scanId}/results": "shadow-scan:publish",
+	"POST /shadow-agents/scans/{scanId}/cancel":           "shadow-scan:cancel",
+	"POST /shadow-agents/findings/{findingId}/onboarding": "shadow-finding:onboard",
+	"DELETE /shadow-agents/findings/{findingId}":          "shadow-finding:delete",
+	"DELETE /shadow-agents/findings":                      "shadow-finding:clear",
 
 	// Sensitive reads.
 	"GET /agents/{agentName}/identities":         "agent-identity:read",

@@ -130,6 +130,7 @@ resources:
       - { name: Read, handle: read, description: "View platform connections, scans and the agents they found" }
       - { name: Update, handle: update, description: "Edit and test a platform connection, cancel a scan and onboard a found agent" }
       - { name: Delete, handle: delete, description: "Delete platform connections, scans and found agents" }
+      - { name: Publish, handle: publish, description: "Publish a source code scan's results (the scan client's token only)" }
   - name: Role
     handle: role
     parent: amp

@@ -11,7 +11,7 @@ const ampScopes = [
   'amp:environment:create amp:environment:delete amp:environment:read amp:environment:update',
   'amp:group:create amp:group:delete amp:group:read amp:group:update',
   'amp:events:read amp:events:manage',
-  'amp:shadow_agent:create amp:shadow_agent:read amp:shadow_agent:update amp:shadow_agent:delete',
+  'amp:shadow_agent:create amp:shadow_agent:read amp:shadow_agent:update amp:shadow_agent:delete amp:shadow_agent:publish',
   'amp:org:assign_role amp:org:invite_member amp:org:manage_idp amp:org:manage_service_account',
   'amp:org:modify_settings amp:org:remove_member amp:org:read',
   'amp:project:create amp:project:delete amp:project:read amp:project:update',

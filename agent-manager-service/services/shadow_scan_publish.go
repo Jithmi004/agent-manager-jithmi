@@ -70,7 +70,7 @@ func (s *shadowAgentService) PublishRunnerScan(
 	checkToken := func(scan *models.ShadowScan) error { return checkShadowScanToken(scan, scanToken) }
 	return s.publishRunnerScan(ctx, ouID, scanID, req, s.now().UTC().Add(-shadowScanTokenLife), checkToken, bodySHA256,
 		audit.SurfaceOpt(audit.SurfacePublisher),
-		audit.Actor(audit.ActorService, ShadowScanTokenIssuerName, ""),
+		audit.Actor(audit.ActorService, shadowScanTokenClientID(ctx), ""),
 		audit.AuthMethod("shadow-scan-token"),
 	)
 }
@@ -558,4 +558,13 @@ func shadowListedNotScanned(
 	}
 	return []string{fmt.Sprintf("%d of %d listed repositories were not in this scan; their agents were kept",
 		left, len(listed))}
+}
+
+// shadowScanTokenClientID names the client the request's scan token was issued
+// to, the actor of a publish (see jwtassertion.ShadowPublisherAuthMiddleware).
+func shadowScanTokenClientID(ctx context.Context) string {
+	if claims := jwtassertion.GetTokenClaims(ctx); claims != nil {
+		return strings.TrimSpace(claims.ClientID)
+	}
+	return ""
 }

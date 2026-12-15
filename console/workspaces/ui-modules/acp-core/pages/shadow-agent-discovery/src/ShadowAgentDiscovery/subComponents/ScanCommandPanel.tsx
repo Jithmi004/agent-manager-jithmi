@@ -27,11 +27,16 @@ import {
   Typography,
 } from "@wso2/oxygen-ui";
 import { CodeBlock } from "@agent-management-platform/shared-component";
+import { useShadowScanDirectUploadEnabled } from "@agent-management-platform/api-client";
 import type {
   ShadowProviderSpec,
   ShadowRunnerScanResponse,
 } from "@agent-management-platform/types";
-import { buildScanCommand, type ScanCommandInput, type ScanCommandOptions } from "../scanCommand";
+import {
+  buildScanCommand,
+  type ScanCommandInput,
+  type ScanCommandOptions,
+} from "../scanCommand";
 
 /** The local time a scan token expires at, or "" for an unreadable date. */
 export function expiryTime(expiresAt: string | undefined): string {
@@ -39,7 +44,12 @@ export function expiryTime(expiresAt: string | undefined): string {
   return d && !Number.isNaN(d.getTime()) ? d.toLocaleTimeString() : "";
 }
 
-/** The AI-enhanced detection switch, then the Upload results directly switch. */
+/**
+ * The AI-enhanced detection switch, then the Upload results directly switch.
+ * Direct upload is offered only where the server can issue a scan token
+ * (users sign in through the ThunderID at THUNDER_BASE_URL); otherwise the results file is
+ * uploaded from the console.
+ */
 export function ScanOptions({
   aiReview,
   directUpload,
@@ -49,6 +59,7 @@ export function ScanOptions({
   onChange: (next: ScanCommandOptions) => void;
   disabled?: boolean;
 }) {
+  const directUploadAvailable = useShadowScanDirectUploadEnabled();
   return (
     <Stack spacing={1.5}>
       <FormControlLabel
@@ -56,36 +67,43 @@ export function ScanOptions({
         control={
           <Switch
             checked={aiReview}
-            onChange={(e) => onChange({ aiReview: e.target.checked, directUpload })}
+            onChange={(e) =>
+              onChange({ aiReview: e.target.checked, directUpload })
+            }
           />
         }
         label={
           <Stack>
             <Typography variant="body2">AI-enhanced detection</Typography>
             <Typography variant="caption" color="text.secondary">
-              Your LLM checks the matches the rules cannot prove. The command asks for your LLM API
-              key.
+              Your LLM checks the matches the rules cannot prove. The command
+              asks for your LLM API key.
             </Typography>
           </Stack>
         }
       />
-      <FormControlLabel
-        disabled={disabled}
-        control={
-          <Switch
-            checked={directUpload}
-            onChange={(e) => onChange({ aiReview, directUpload: e.target.checked })}
-          />
-        }
-        label={
-          <Stack>
-            <Typography variant="body2">Upload results directly</Typography>
-            <Typography variant="caption" color="text.secondary">
-              When the scan ends, the command asks to upload the results with a one-hour token.
-            </Typography>
-          </Stack>
-        }
-      />
+      {directUploadAvailable && (
+        <FormControlLabel
+          disabled={disabled}
+          control={
+            <Switch
+              checked={directUpload}
+              onChange={(e) =>
+                onChange({ aiReview, directUpload: e.target.checked })
+              }
+            />
+          }
+          label={
+            <Stack>
+              <Typography variant="body2">Upload results directly</Typography>
+              <Typography variant="caption" color="text.secondary">
+                When the scan ends, the command asks to upload the results with
+                a one-hour token.
+              </Typography>
+            </Stack>
+          }
+        />
+      )}
     </Stack>
   );
 }
@@ -104,19 +122,21 @@ export function IssuedNotice({
   if (!directUpload || !issued.token) {
     return (
       <Alert severity="info">
-        Run it in a terminal. The scan shows as Waiting for results until you upload the results
-        file it saves, from the scan&apos;s row on the Scans tab or the scan&apos;s page.
+        Run it in a terminal. The scan shows as Waiting for results until you
+        upload the results file it saves, from the scan&apos;s row on the Scans
+        tab or the scan&apos;s page.
       </Alert>
     );
   }
   const expires = expiryTime(issued.expiresAt);
   return (
     <Alert severity="info">
-      Shown once: copy the command now with its copy button. It holds this scan&apos;s token,
-      shown here as dots, so a command selected and copied by hand cannot run. The token is
-      valid for 1 hour{expires ? `, until ${expires}` : ""}, and only for this scan; after that,
-      {later}, or upload the results file from the scan&apos;s row on the Scans tab or the
-      scan&apos;s page.
+      Shown once: copy the command now with its copy button. It holds this
+      scan&apos;s token, shown here as dots, so a command selected and copied by
+      hand cannot run. The token is valid for 1 hour
+      {expires ? `, until ${expires}` : ""}, and only for this scan; after that,
+      {later}, or upload the results file from the scan&apos;s row on the Scans
+      tab or the scan&apos;s page.
     </Alert>
   );
 }
@@ -155,14 +175,22 @@ export function ScanCommandPanel({
         <Stack spacing={2}>
           <Typography variant="subtitle1">Scan command</Typography>
           <Typography variant="body2" color="text.secondary">
-            The rules publish an agent only when they prove it. Choose what happens to the matches
-            they cannot prove.
+            The rules publish an agent only when they prove it. Choose what
+            happens to the matches they cannot prove.
           </Typography>
-          <ScanOptions {...options} onChange={onChange} disabled={disabled || !!issued} />
+          <ScanOptions
+            {...options}
+            onChange={onChange}
+            disabled={disabled || !!issued}
+          />
           <CodeBlock
             code={buildScanCommand(spec, draft, options, issued ?? undefined)}
             // The page shows the token as dots; the copied command holds it.
-            copyCode={issued ? buildScanCommand(spec, draft, options, issued, true) : undefined}
+            copyCode={
+              issued
+                ? buildScanCommand(spec, draft, options, issued, true)
+                : undefined
+            }
             language="bash"
             // Placeholders do not run: copy only the issued command.
             showCopyButton={!!issued}
@@ -189,7 +217,12 @@ export function ScanCommandPanel({
               severity="error"
               action={
                 onRetry && (
-                  <Button color="inherit" size="small" onClick={onRetry} disabled={disabled}>
+                  <Button
+                    color="inherit"
+                    size="small"
+                    onClick={onRetry}
+                    disabled={disabled}
+                  >
                     Try again
                   </Button>
                 )

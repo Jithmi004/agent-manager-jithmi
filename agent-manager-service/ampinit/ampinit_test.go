@@ -36,13 +36,14 @@ import (
 func setThunderEnv(t *testing.T) {
 	t.Helper()
 	for k, v := range map[string]string{
-		"SERVER_PUBLIC_URL":         "https://api.example.com/",
-		"CONSOLE_URL":               "https://console.example.com",
-		"IDP_CLIENT_SECRET":         "s1",
-		"AMP_CONSOLE_CLIENT_SECRET": "s2",
-		"THUNDER_CLIENT_SECRET":     "s4",
-		"IDP_CLIENT_ID":             "custom-api",
-		"AMP_DEFAULT_USERS":         "dev:pw1, ops:pw2:admin",
+		"SERVER_PUBLIC_URL":           "https://api.example.com/",
+		"CONSOLE_URL":                 "https://console.example.com",
+		"IDP_CLIENT_SECRET":           "s1",
+		"AMP_CONSOLE_CLIENT_SECRET":   "s2",
+		"THUNDER_CLIENT_SECRET":       "s4",
+		"SHADOW_RUNNER_CLIENT_SECRET": "s5",
+		"IDP_CLIENT_ID":               "custom-api",
+		"AMP_DEFAULT_USERS":           "dev:pw1, ops:pw2:admin",
 	} {
 		t.Setenv(k, v)
 	}
@@ -73,7 +74,7 @@ func TestLoadThunderConfigReportsEveryMissingValue(t *testing.T) {
 	if err == nil {
 		t.Fatal("want an error")
 	}
-	for _, want := range []string{"SERVER_PUBLIC_URL", "IDP_CLIENT_SECRET", "THUNDER_CLIENT_SECRET"} {
+	for _, want := range []string{"SERVER_PUBLIC_URL", "IDP_CLIENT_SECRET", "THUNDER_CLIENT_SECRET", "SHADOW_RUNNER_CLIENT_SECRET"} {
 		if !strings.Contains(err.Error(), want) {
 			t.Errorf("error %q does not name %s", err, want)
 		}
@@ -479,12 +480,13 @@ func TestRenderThunderRefusesARepeatedResourceHandle(t *testing.T) {
 // one amp.yaml configures both.
 func TestLoadThunderConfigReadsCanonicalNames(t *testing.T) {
 	for k, v := range map[string]string{
-		"SERVER_PUBLIC_URL":         "https://api.example.com",
-		"CONSOLE_URL":               "https://console.example.com",
-		"IDP_CLIENT_ID":             "my-api",
-		"IDP_CLIENT_SECRET":         "s1",
-		"AMP_CONSOLE_CLIENT_SECRET": "s2",
-		"THUNDER_CLIENT_SECRET":     "s4",
+		"SERVER_PUBLIC_URL":           "https://api.example.com",
+		"CONSOLE_URL":                 "https://console.example.com",
+		"IDP_CLIENT_ID":               "my-api",
+		"IDP_CLIENT_SECRET":           "s1",
+		"AMP_CONSOLE_CLIENT_SECRET":   "s2",
+		"THUNDER_CLIENT_SECRET":       "s4",
+		"SHADOW_RUNNER_CLIENT_SECRET": "s5",
 	} {
 		t.Setenv(k, v)
 	}
@@ -497,6 +499,9 @@ func TestLoadThunderConfigReadsCanonicalNames(t *testing.T) {
 	}
 	if cfg.APIClient.ID != "my-api" || cfg.APIClient.Secret != "s1" || cfg.SystemClient.Secret != "s4" {
 		t.Errorf("clients = %+v, %+v", cfg.APIClient, cfg.SystemClient)
+	}
+	if cfg.ShadowScanClient.ID != "amp-shadow-scan-client" || cfg.ShadowScanClient.Secret != "s5" {
+		t.Errorf("scan client = %+v", cfg.ShadowScanClient)
 	}
 }
 

@@ -21,6 +21,7 @@ import (
 	"crypto/sha256"
 	"errors"
 	"fmt"
+	"net/http"
 	"testing"
 	"time"
 
@@ -39,6 +40,13 @@ import (
 
 const shadowScanTestToken = "eyJ.scan-token.SECRET"
 
+// ssClientID and ssClientSecret are the scan client (SHADOW_RUNNER_CLIENT_ID
+// and SHADOW_RUNNER_CLIENT_SECRET), a client of its own, unlike btClientID.
+const (
+	ssClientID     = "amp-shadow-scan-client"
+	ssClientSecret = "scan-secret"
+)
+
 // stubScanTokenIssuer is a ShadowScanTokenIssuer with a func field.
 type stubScanTokenIssuer struct {
 	IssueScanTokenFunc func(ctx context.Context, ouID string) (string, time.Time, error)
@@ -50,7 +58,7 @@ func (s *stubScanTokenIssuer) IssueScanToken(ctx context.Context, ouID string) (
 
 func shadowRunner(issuer ShadowScanTokenIssuer) ShadowScanRunner {
 	return ShadowScanRunner{
-		Issuer: issuer, AMPURL: "https://amp.example.com",
+		Issuer: issuer, ClientID: ssClientID, AMPURL: "https://amp.example.com",
 		Image: "ghcr.io/wso2/amp-agent-discovery-scanner:v1.1.0",
 	}
 }
@@ -242,12 +250,8 @@ func TestShadowCreateRunnerScan_RejectsInvalidRequests(t *testing.T) {
 
 func TestShadowCreateRunnerScan_NotSetUp(t *testing.T) {
 	source := models.ShadowConnection{ID: uuid.New(), OrgID: shadowTestOrg, Provider: models.ShadowProviderGitHub}
-	tokens := &stubScanTokens{}
 	with := func(edit func(*config.Config)) config.Config {
-		cfg := config.Config{
-			ServerPublicURL: "https://amp.example.com",
-			ShadowRunner:    config.ShadowRunnerConfig{Image: "ghcr.io/wso2/amp-agent-discovery-scanner:v1.1.0"},
-		}
+		cfg := shadowRunnerConfig()
 		edit(&cfg)
 		return cfg
 	}
@@ -261,13 +265,13 @@ func TestShadowCreateRunnerScan_NotSetUp(t *testing.T) {
 			name:    "no SERVER_PUBLIC_URL",
 			cfg:     with(func(c *config.Config) { c.ServerPublicURL = "" }),
 			want:    []string{"they need SERVER_PUBLIC_URL to be set"},
-			notWant: []string{"SHADOW_RUNNER_IMAGE"},
+			notWant: []string{"SHADOW_RUNNER_IMAGE", "SHADOW_RUNNER_CLIENT"},
 		},
 		{
 			name:    "no image",
-			cfg:     with(func(c *config.Config) { c.ShadowRunner.Image = " " }),
+			cfg:     with(func(c *config.Config) { c.ShadowRunner.Image = "" }),
 			want:    []string{"they need SHADOW_RUNNER_IMAGE to be set"},
-			notWant: []string{"SERVER_PUBLIC_URL"},
+			notWant: []string{"SERVER_PUBLIC_URL", "SHADOW_RUNNER_CLIENT"},
 		},
 		{
 			name: "both",
@@ -277,17 +281,19 @@ func TestShadowCreateRunnerScan_NotSetUp(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			// The issuer's func is nil and CreatePendingScanFunc is nil:
-			// reaching either panics.
-			runner := NewShadowScanRunner(tc.cfg, tokens, discardLogger())
-			_, err := newRunnerShadowSvc(shadowRepoWith(source), runner).
-				CreateRunnerScan(auditableCtx(t), shadowTestOU, source.ID, models.ShadowScanOptions{DirectUpload: true})
-			require.ErrorIs(t, err, utils.ErrShadowScanCommandUnavailable)
-			for _, w := range tc.want {
-				assert.Contains(t, err.Error(), w)
-			}
-			for _, w := range tc.notWant {
-				assert.NotContains(t, err.Error(), w)
+			// CreatePendingScanFunc is nil: reaching it panics.
+			runner := NewShadowScanRunner(tc.cfg, discardLogger())
+			assert.Nil(t, runner.Issuer, "no scan token can be issued")
+			for _, direct := range []bool{false, true} {
+				_, err := newRunnerShadowSvc(shadowRepoWith(source), runner).
+					CreateRunnerScan(auditableCtx(t), shadowTestOU, source.ID, models.ShadowScanOptions{DirectUpload: direct})
+				require.ErrorIs(t, err, utils.ErrShadowScanCommandUnavailable)
+				for _, w := range tc.want {
+					assert.Contains(t, err.Error(), w)
+				}
+				for _, w := range tc.notWant {
+					assert.NotContains(t, err.Error(), w)
+				}
 			}
 		})
 	}
@@ -300,33 +306,191 @@ func TestShadowCreateRunnerScan_NotSetUp(t *testing.T) {
 	assert.Equal(t, utils.ErrShadowScanCommandUnavailable.Error(), err.Error())
 }
 
-func TestNewShadowScanRunner(t *testing.T) {
-	tokens := &stubScanTokens{}
-	cfg := config.Config{ServerPublicURL: "https://amp.example.com/"}
-	cfg.ShadowRunner.Image = " img "
+// shadowRunnerConfig is a server whose users sign in through the ThunderID at
+// THUNDER_BASE_URL, with the scan client set up: direct upload is available.
+func shadowRunnerConfig() config.Config {
+	return config.Config{
+		ServerPublicURL:  "https://amp.example.com",
+		AuthMode:         config.AuthModeIDP,
+		IdentityProvider: config.IdentityProviderConfig{Bundled: true},
+		Thunder:          config.ThunderConfig{BaseURL: "https://thunder.example.com"},
+		IDP:              config.IDPConfig{ClientID: btClientID, ClientSecret: btClientSecret},
+		ShadowRunner: config.ShadowRunnerConfig{
+			ClientID: ssClientID, ClientSecret: ssClientSecret, Image: "ghcr.io/wso2/amp-agent-discovery-scanner:v1.1.0",
+		},
+		KeyManagerConfigurations: config.KeyManagerConfigurations{Audience: []string{btClientID, ssClientID}},
+	}
+}
 
-	runner := NewShadowScanRunner(cfg, tokens, discardLogger())
-	assert.Same(t, tokens, runner.Issuer, "scan tokens are signed by the service's token signer")
+// Direct upload needs a scan token from the sign-in ThunderID (THUNDER_BASE_URL). Without one, a
+// scan command with direct upload is refused with the reason, and one without
+// it still works: its results file is uploaded from the console.
+func TestShadowCreateRunnerScan_DirectUploadUnavailable(t *testing.T) {
+	source := models.ShadowConnection{ID: uuid.New(), OrgID: shadowTestOrg, Provider: models.ShadowProviderGitHub}
+	with := func(edit func(*config.Config)) config.Config {
+		cfg := shadowRunnerConfig()
+		edit(&cfg)
+		return cfg
+	}
+	tests := []struct {
+		name string
+		cfg  config.Config
+		want string
+	}{
+		{name: "file sign-in", cfg: with(func(c *config.Config) { c.AuthMode = config.AuthModeFile }), want: "AUTH_MODE idp"},
+		{
+			name: "another identity provider",
+			cfg:  with(func(c *config.Config) { c.IdentityProvider.Bundled = false }),
+			want: "not another IDP_ISSUER",
+		},
+		{name: "no ThunderID address", cfg: with(func(c *config.Config) { c.Thunder.BaseURL = "" }), want: "THUNDER_BASE_URL"},
+		{
+			name: "no scan client",
+			cfg:  with(func(c *config.Config) { c.ShadowRunner.ClientID = "" }),
+			want: "it needs SHADOW_RUNNER_CLIENT_ID to be set",
+		},
+		{
+			name: "no scan client secret",
+			cfg:  with(func(c *config.Config) { c.ShadowRunner.ClientSecret = "" }),
+			want: "it needs SHADOW_RUNNER_CLIENT_SECRET to be set",
+		},
+		{
+			name: "the scan client is the service's own client",
+			cfg:  with(func(c *config.Config) { c.ShadowRunner.ClientID = btClientID }),
+			want: "SHADOW_RUNNER_CLIENT_ID must be a client of its own, not IDP_CLIENT_ID",
+		},
+		{
+			name: "the audience does not admit the scan client",
+			cfg:  with(func(c *config.Config) { c.KeyManagerConfigurations.Audience = []string{btClientID} }),
+			want: "KEY_MANAGER_AUDIENCE must admit SHADOW_RUNNER_CLIENT_ID",
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			runner := NewShadowScanRunner(tc.cfg, discardLogger())
+			assert.Nil(t, runner.Issuer, "no scan token can be issued")
+
+			// CreatePendingScanFunc is nil: reaching it panics.
+			_, err := newRunnerShadowSvc(shadowRepoWith(source), runner).
+				CreateRunnerScan(auditableCtx(t), shadowTestOU, source.ID, models.ShadowScanOptions{DirectUpload: true})
+			require.ErrorIs(t, err, utils.ErrShadowScanCommandUnavailable)
+			assert.Contains(t, err.Error(), "direct upload is not available")
+			assert.Contains(t, err.Error(), tc.want)
+			assert.Contains(t, err.Error(), "upload the results file instead")
+
+			repo := shadowRepoWith(source)
+			repo.CreatePendingScanFunc = func(context.Context, *models.ShadowScan) error { return nil }
+			out, err := newRunnerShadowSvc(repo, runner).
+				CreateRunnerScan(auditableCtx(t), shadowTestOU, source.ID, models.ShadowScanOptions{})
+			require.NoError(t, err, "a scan command without direct upload still works")
+			assert.Empty(t, out.Token)
+		})
+	}
+}
+
+func TestNewShadowScanRunner(t *testing.T) {
+	cfg := shadowRunnerConfig()
+	cfg.ServerPublicURL = "https://amp.example.com/"
+	cfg.ShadowRunner.Image = "img"
+	cfg.ShadowRunner.ClientID = ""
+
+	runner := NewShadowScanRunner(cfg, discardLogger())
+	assert.Nil(t, runner.Issuer, "the service's own client is set, but no scan client: no issuer")
 	assert.Equal(t, "https://amp.example.com", runner.AMPURL)
 	assert.Equal(t, "img", runner.Image)
+	assert.Empty(t, runner.unavailable, "scan commands without direct upload still work")
+
+	cfg.ShadowRunner.ClientID = " " + ssClientID + " "
+	cfg.ShadowRunner.OrgTokenEndpointEnabled = true
+	runner = NewShadowScanRunner(cfg, discardLogger())
+	require.NotNil(t, runner.Issuer)
+	minter := runner.Issuer.(*shadowScanTokenIssuer).minter
+	assert.True(t, minter.orgTokenEndpoint)
+	assert.Equal(t, "https://thunder.example.com/oauth2/token", minter.idpTokenURL, "the sign-in ThunderID's token endpoint")
+	assert.Equal(t, ssClientID, minter.clientID, "minted with the scan client")
+	assert.Equal(t, ssClientSecret, minter.clientSecret, "minted with the scan client's secret")
+	assert.Equal(t, ssClientID, runner.ClientID, "the audit trail names the scan client")
 	assert.Empty(t, runner.unavailable)
 
 	// SHADOW_RUNNER_AMP_URL, when set, is the address the command publishes to.
 	cfg.ShadowRunner.AMPURL = " http://host.docker.internal:9000/ "
-	runner = NewShadowScanRunner(cfg, tokens, discardLogger())
+	runner = NewShadowScanRunner(cfg, discardLogger())
 	assert.Equal(t, "http://host.docker.internal:9000", runner.AMPURL)
 
-	// Without an image the service still starts, and scan commands are off
-	// and say why.
+	// Without an image (a source build with SHADOW_RUNNER_IMAGE unset), the
+	// service still starts, and scan commands are off and say why.
 	cfg.ShadowRunner.Image = ""
-	runner = NewShadowScanRunner(cfg, tokens, discardLogger())
+	runner = NewShadowScanRunner(cfg, discardLogger())
+	assert.Nil(t, runner.Issuer, "no issuer without an image")
 	assert.Contains(t, runner.unavailable, "they need SHADOW_RUNNER_IMAGE to be set")
 }
 
-// stubScanTokens is a ShadowScanTokenSigner whose issue func is a
-// stubScanTokenIssuer; it verifies nothing.
-type stubScanTokens struct{ stubScanTokenIssuer }
+// When ThunderID's public address is not reachable from here
+// (THUNDER_RESOLVE_TO_HOST), the token is requested from that host over plain
+// HTTP, keeping the public host name.
+func TestShadowScanTokenEndpoint(t *testing.T) {
+	cfg := shadowRunnerConfig()
+	tokenURL, _ := shadowScanTokenEndpoint(cfg)
+	assert.Equal(t, "https://thunder.example.com/oauth2/token", tokenURL)
 
-func (*stubScanTokens) VerifyScanToken(string) (string, error) {
-	return "", errors.New("not a scan token")
+	cfg.Thunder.ResolveToHost = "thunder:8090"
+	tokenURL, client := shadowScanTokenEndpoint(cfg)
+	assert.Equal(t, "http://thunder.example.com/oauth2/token", tokenURL)
+	require.NotNil(t, client.Transport, "every request is dialled to THUNDER_RESOLVE_TO_HOST")
+}
+
+// shadowScanIssuer is the real issuer against a fake identity provider.
+func shadowScanIssuer(t *testing.T, idp *btIdP) ShadowScanTokenIssuer {
+	t.Helper()
+	srv := idp.server(t)
+	return &shadowScanTokenIssuer{
+		minter: newOrgClientTokenMinter(srv.URL+"/oauth2/token", ssClientID, ssClientSecret, "", true, srv.Client()),
+	}
+}
+
+func shadowScanToken(t *testing.T, expiresIn time.Duration) string {
+	t.Helper()
+	claims := btClaims(btOrg, ssClientID, expiresIn)
+	claims["scope"] = ocShadowPublishScope
+	return btToken(t, claims)
+}
+
+func TestShadowScanTokenIssuer_IssuesAPublishTokenForTheOrganization(t *testing.T) {
+	token := shadowScanToken(t, 55*time.Minute)
+	idp := &btIdP{status: http.StatusOK, body: `{"access_token":"` + token + `"}`}
+	issuer := shadowScanIssuer(t, idp)
+
+	got, expiresAt, err := issuer.IssueScanToken(context.Background(), btOrg)
+	require.NoError(t, err)
+	assert.Equal(t, token, got)
+	assert.WithinDuration(t, time.Now().Add(55*time.Minute), expiresAt, time.Minute)
+	assert.Equal(t, "/ou/"+btOrg+"/oauth2/token", idp.path, "the organization's token endpoint")
+	assert.Equal(t, []string{ocShadowPublishScope}, idp.form["scope"], "the publish scope only")
+	assert.NotContains(t, idp.form, "resource", "no resource is requested")
+}
+
+// The scan issuer accepts only a token issued to the scan client: a token the
+// identity provider issued to the service's own client is dropped unseen.
+func TestShadowScanTokenIssuer_RefusesATokenOfAnotherClient(t *testing.T) {
+	claims := btClaims(btOrg, btClientID, time.Hour)
+	claims["scope"] = ocShadowPublishScope
+	token := btToken(t, claims)
+	idp := &btIdP{status: http.StatusOK, body: `{"access_token":"` + token + `"}`}
+
+	got, _, err := shadowScanIssuer(t, idp).IssueScanToken(context.Background(), btOrg)
+	require.Error(t, err)
+	assert.Empty(t, got)
+	assert.Contains(t, err.Error(), "not \""+ssClientID+"\"")
+	assert.NotContains(t, err.Error(), token)
+}
+
+func TestShadowScanTokenIssuer_RefusesAShortLivedToken(t *testing.T) {
+	token := shadowScanToken(t, 40*time.Minute)
+	idp := &btIdP{status: http.StatusOK, body: `{"access_token":"` + token + `"}`}
+
+	got, _, err := shadowScanIssuer(t, idp).IssueScanToken(context.Background(), btOrg)
+	require.Error(t, err)
+	assert.Empty(t, got)
+	assert.Contains(t, err.Error(), "less than")
+	assert.NotContains(t, err.Error(), token)
 }

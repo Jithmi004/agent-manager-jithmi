@@ -23,7 +23,7 @@ Five surfaces are covered, and the `surface` field on every record says which on
 | `mcp` | MCP tool invocations | The token subject; `details.tool` names the tool |
 | `internal` | The gateway-facing internal server (no JWT, `api-key` header) | The gateway |
 | `system` | Reconcilers and schedulers, plus startup posture | `system:<component>`, with `onBehalfOf` when a user requested the work earlier |
-| `publisher` | A source code scan command publishing its results with a scan token | Service `agent-manager-service/shadow-scan`, the scan token's issuer |
+| `publisher` | A source code scan command publishing its results with a scan token | Service `amp-shadow-scan-client`, the ThunderID client the scan token was issued to (`SHADOW_RUNNER_CLIENT_ID`) |
 
 When a semantic event describes a successful request, the coverage tier stands down so the trail carries one record rather than two. On failure the coverage record is always kept — a request rejected before it reached the service emits nothing semantic, and that rejection is exactly what must not go unrecorded.
 

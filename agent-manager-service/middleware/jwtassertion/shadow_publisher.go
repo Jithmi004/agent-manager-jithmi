@@ -21,51 +21,81 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/wso2/agent-manager/agent-manager-service/config"
 	"github.com/wso2/agent-manager/agent-manager-service/pkg/httpx"
+	"github.com/wso2/agent-manager/agent-manager-service/rbac"
 )
 
-// ShadowScanTokenVerifier verifies a scan token and returns the organization
-// (OU id) it acts for. services.ShadowScanTokenSigner implements it.
-type ShadowScanTokenVerifier interface {
-	VerifyScanToken(token string) (ouID string, err error)
-}
-
-type shadowPublisherOrgKey struct{}
-
 // ShadowPublisherAuthMiddleware admits only a scan token: a token this
-// service signed for one organization and handed to a source code scan
-// command, carrying the scan publish scope (amp:shadow_agent:publish) and no
-// other scope. Every other token is refused: a sign-in token, even one whose
-// role grants everything, an agent token and a workload token. It runs in
-// place of JWTAuthMiddleware, which never accepts a scan token's issuer.
-func ShadowPublisherAuthMiddleware(verifier ShadowScanTokenVerifier) func(http.Handler) http.Handler {
+// service obtained for one organization from the sign-in ThunderID (THUNDER_BASE_URL) with the
+// scan client (SHADOW_RUNNER_CLIENT_ID), a client of its own that no other
+// service trusts, and handed to a source code scan command. It must have been
+// issued to that client and carry the organization it was issued for (ouId),
+// and carry the scan publish scope (amp:shadow_agent:publish) and no other
+// scope. A token of this service's own client (IDP_CLIENT_ID) is refused even
+// with that scope alone, and so is every token while the scan client is unset
+// or is IDP_CLIENT_ID. A user token is refused even when its role grants that
+// permission, and so is any token with another scope.
+// Must be applied after JWTAuthMiddleware so that claims are already in context.
+func ShadowPublisherAuthMiddleware() func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			raw, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
-			raw = strings.TrimSpace(raw)
-			if !ok || raw == "" {
-				notifyAuthFailure(r, "missing-header")
-				httpx.WriteErrorResponse(w, http.StatusUnauthorized, "a scan token is required")
+			if ShadowPublisherOrg(r.Context()) == "" {
+				httpx.WriteErrorResponse(w, http.StatusForbidden, "insufficient permissions")
 				return
 			}
-			ouID, err := verifier.VerifyScanToken(raw)
-			if err != nil {
-				notifyAuthFailure(r, "invalid-scan-token")
-				httpx.WriteErrorResponse(w, http.StatusUnauthorized, "invalid scan token")
-				return
-			}
-			// The token itself binds the publish to its scan (the scan keeps
-			// its SHA-256), so it travels on with the request.
-			ctx := ContextWithJWT(r.Context(), raw)
-			ctx = context.WithValue(ctx, shadowPublisherOrgKey{}, ouID)
-			next.ServeHTTP(w, r.WithContext(ctx))
+			next.ServeHTTP(w, r)
 		})
 	}
 }
 
 // ShadowPublisherOrg returns the organization a scan token acts for, or ""
-// when the request did not come through ShadowPublisherAuthMiddleware.
+// when the request's token is not a scan token (see
+// ShadowPublisherAuthMiddleware).
 func ShadowPublisherOrg(ctx context.Context) string {
-	ouID, _ := ctx.Value(shadowPublisherOrgKey{}).(string)
-	return ouID
+	cfg := config.GetConfig()
+	if cfg == nil {
+		return ""
+	}
+	scanClient := strings.TrimSpace(cfg.ShadowRunner.ClientID)
+	if scanClient == strings.TrimSpace(cfg.IDP.ClientID) {
+		// No fallback: the service's own client never issues scan tokens.
+		return ""
+	}
+	return scanClientOrg(ctx, scanClient)
+}
+
+// scanClientOrg returns the organization of a token scanClient obtained for
+// one organization with the scan publish scope and no other scope, or "" for
+// any other token, and for every token when scanClient is empty.
+func scanClientOrg(ctx context.Context, scanClient string) string {
+	claims := GetTokenClaims(ctx)
+	if claims == nil {
+		return ""
+	}
+	if scanClient == "" || strings.TrimSpace(claims.ClientID) != scanClient {
+		return ""
+	}
+	if !HasOnlyScope(claims.Scope, rbac.ShadowAgentPublish.Scope()) {
+		return ""
+	}
+	return strings.TrimSpace(claims.OuId)
+}
+
+// HasOnlyScope reports whether scopeClaim, a space-separated scope claim, holds
+// scope and no other scope (repeating it is allowed). A scan token is
+// recognised by this: carrying scope alongside anything else would make it a
+// broader token than a scan needs, and one this service never issues as a scan
+// token.
+func HasOnlyScope(scopeClaim, scope string) bool {
+	granted := strings.Fields(scopeClaim)
+	if scope == "" || len(granted) == 0 {
+		return false
+	}
+	for _, s := range granted {
+		if s != scope {
+			return false
+		}
+	}
+	return true
 }

@@ -30,6 +30,7 @@ AMP permissions become ThunderID scopes, and ThunderID's 1.0.2 bootstrap importe
 | Action | Means | Used by |
 |---|---|---|
 | `build`, `suspend` | Lifecycle operations on an agent | `agent` |
+| `publish` | Hand a machine's results to the platform; a scope one client's token carries alone, not a user action | `shadow_agent` |
 | `deploy` | Deploy to a gateway | `llm_provider_gateway`, `llm_proxy` |
 | `connect` | Use the resource from an agent | `llm_provider_gateway`, `mcp_proxy` |
 | `configure_guardrail` | Change guardrail policies | `llm_provider_gateway`, `mcp_proxy` |

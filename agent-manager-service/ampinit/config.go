@@ -63,6 +63,9 @@ type ThunderConfig struct {
 	ConsoleClient Client
 	SystemClient  Client
 	CLIClient     Client
+	// ShadowScanClient is the client source code scan tokens are issued to
+	// (SHADOW_RUNNER_CLIENT_ID): it holds amp:shadow_agent:publish alone.
+	ShadowScanClient Client
 
 	Users []User
 
@@ -139,6 +142,10 @@ func LoadThunderConfig() (*ThunderConfig, error) {
 		},
 		SystemClient: Client{
 			ID: r.str("THUNDER_CLIENT_ID", "amp-system-client"), Secret: r.required("THUNDER_CLIENT_SECRET"),
+		},
+		ShadowScanClient: Client{
+			ID:     r.str("SHADOW_RUNNER_CLIENT_ID", "amp-shadow-scan-client"),
+			Secret: r.required("SHADOW_RUNNER_CLIENT_SECRET"),
 		},
 		CLIClient: Client{
 			ID:           r.str("AMCTL_CLIENT_ID", "amctl"),
@@ -239,6 +246,7 @@ func SampleThunderConfig() *ThunderConfig {
 		APIClient:           Client{ID: "amp-api-client", Secret: "amp-api-client-secret"},
 		ConsoleClient:       Client{ID: "amp-console-client", Secret: "amp-console-client-secret"},
 		SystemClient:        Client{ID: "amp-system-client", Secret: "amp-system-client-secret"},
+		ShadowScanClient:    Client{ID: "amp-shadow-scan-client", Secret: "amp-shadow-scan-client-secret"},
 		CLIClient:           Client{ID: "amctl", RedirectURIs: []string{"http://127.0.0.1:10325/callback"}},
 	}
 }
